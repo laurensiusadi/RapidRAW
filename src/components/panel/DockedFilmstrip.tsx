@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { useShallow } from 'zustand/react/shallow';
 import { Captions, Filter } from 'lucide-react';
 import clsx from 'clsx';
-import Text from '../ui/Text';
-import { TextVariants } from '../../types/typography';
+import PanelHeader from '../ui/PanelHeader';
 import { ImageFile } from '../../types/library';
 import { ThumbnailAspectRatio } from '../../types/settings';
 import { GroupBadgeInfo, GroupId } from '../../utils/imageGrouping';
@@ -92,7 +91,7 @@ export default function DockedFilmstrip({
   const columns = useUIStore((s) => s.filmstripColumns);
   const showFileInfo = useUIStore((s) => s.filmstripShowFileInfo);
   const setUI = useUIStore((s) => s.setUI);
-  const { isExpanded: isFilterExpanded, toggle: toggleQuickFilter } = useQuickFilterToggle();
+  const { isExpanded: isFilterExpanded, toggle: toggleQuickFilter } = useQuickFilterToggle('dockedQuickFilter');
   const [listHandle, setListHandle] = useListCallbackRef();
   const containerRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -158,17 +157,6 @@ export default function DockedFilmstrip({
     [layout, activePath],
   );
 
-  const scrolledPathRef = useRef<string | undefined>(undefined);
-  useEffect(() => {
-    if (!listHandle || activeRowIndex < 0 || scrolledPathRef.current === activePath) return;
-    listHandle.scrollToRow({
-      index: activeRowIndex,
-      align: 'smart',
-      behavior: scrolledPathRef.current === undefined ? 'instant' : 'smooth',
-    });
-    scrolledPathRef.current = activePath;
-  }, [listHandle, activeRowIndex, activePath]);
-
   const rowProps = useMemo(
     () => ({
       rows: layout?.rows ?? [],
@@ -217,27 +205,40 @@ export default function DockedFilmstrip({
     [layout],
   );
 
+  const scrolledPathRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    const element = listHandle?.element;
+    if (!listHandle || !element || activeRowIndex < 0 || scrolledPathRef.current === activePath) return;
+
+    if (scrolledPathRef.current === undefined) {
+      let rowTop = OUTER_PADDING;
+      for (let i = 0; i < activeRowIndex; i++) rowTop += getRowHeight(i);
+      const rowHeight = getRowHeight(activeRowIndex);
+      element.scrollTo({ top: Math.max(0, rowTop - (size.height - rowHeight) / 2), behavior: 'instant' });
+    } else {
+      listHandle.scrollToRow({ index: activeRowIndex, align: 'smart', behavior: 'smooth' });
+    }
+    scrolledPathRef.current = activePath;
+  }, [listHandle, activeRowIndex, activePath, getRowHeight, size.height]);
+
   return (
     <div className="flex flex-col h-full">
-      <div className="p-3 flex justify-between items-center shrink-0 border-b border-surface">
-        <Text variant={TextVariants.title}>{t('editor.switcher.tooltips.filmstrip')}</Text>
-        <div className="flex items-center gap-1">
-          <HeaderToggleButton
-            isActive={showFileInfo}
-            onClick={() => setUI((s) => ({ filmstripShowFileInfo: !s.filmstripShowFileInfo }))}
-            tooltip={t('library.sort.fileName')}
-          >
-            <Captions size={18} />
-          </HeaderToggleButton>
-          <HeaderToggleButton
-            isActive={isFilterExpanded}
-            onClick={toggleQuickFilter}
-            tooltip={t('ui.bottomBar.tooltips.quickFilter')}
-          >
-            <Filter size={18} />
-          </HeaderToggleButton>
-        </div>
-      </div>
+      <PanelHeader title={t('editor.switcher.tooltips.filmstrip')}>
+        <HeaderToggleButton
+          isActive={showFileInfo}
+          onClick={() => setUI((s) => ({ filmstripShowFileInfo: !s.filmstripShowFileInfo }))}
+          tooltip={t('library.sort.fileName')}
+        >
+          <Captions size={18} />
+        </HeaderToggleButton>
+        <HeaderToggleButton
+          isActive={isFilterExpanded}
+          onClick={toggleQuickFilter}
+          tooltip={t('ui.bottomBar.tooltips.quickFilter')}
+        >
+          <Filter size={18} />
+        </HeaderToggleButton>
+      </PanelHeader>
       <div
         className={clsx(
           'grid shrink-0 transition-[grid-template-rows] duration-300 ease-in-out',

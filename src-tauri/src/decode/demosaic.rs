@@ -11,14 +11,20 @@ use rawler::rawimage::{RawImage, RawPhotometricInterpretation};
 use rayon::prelude::*;
 use wgpu::util::DeviceExt;
 
-use crate::decode::develop::{Finish, release, scoped, storage, upload, whole};
+use crate::decode::develop::{Finish, finish_rgb, release, storage, upload, whole};
+use crate::decode::gpu_fallback::{Load, on_gpu, scoped};
 use crate::render::gpu::context::DecodeGpu;
+
+mod cpu;
 
 const SHADER: &str = include_str!("../shaders/demosaic.wgsl");
 const WORKGROUP: u32 = 8;
 const TILE_BUDGET: u64 = 320 << 20;
 const MAX_TILE: u32 = 2048;
 const RAW_ROW_SLACK: usize = 8;
+const BLUR_FLOOR: f32 = 1000.0 / 65535.0;
+const BLUR_CLIP: f32 = 0.98;
+const BLUR_LONE_RATIO: f32 = 4.0;
 
 const BAYER_STAGES: &[&str] = &[
     "unpack",
@@ -175,17 +181,16 @@ fn markesteijn_hexagons(colors: &[[u8; 6]; 6]) -> Option<(Hexagons, [usize; 2])>
 }
 
 struct Kernels {
-    device: Arc<wgpu::Device>,
     bind_layout: wgpu::BindGroupLayout,
-    pipeline_layout: wgpu::PipelineLayout,
-    module: wgpu::ShaderModule,
     pipelines: HashMap<&'static str, wgpu::ComputePipeline>,
 }
 
-static KERNELS: Mutex<Option<Kernels>> = Mutex::new(None);
+type Built = (Arc<wgpu::Device>, Result<Kernels, String>);
+
+static KERNELS: Mutex<Option<Built>> = Mutex::new(None);
 
 impl Kernels {
-    fn new(device: &Arc<wgpu::Device>) -> Self {
+    fn new(device: &wgpu::Device) -> Self {
         let buffer = |binding, ty| wgpu::BindGroupLayoutEntry {
             binding,
             visibility: wgpu::ShaderStages::COMPUTE,
@@ -219,48 +224,69 @@ impl Kernels {
             label: Some("Demosaic Shader"),
             source: wgpu::ShaderSource::Wgsl(SHADER.into()),
         });
-        Self {
-            device: Arc::clone(device),
-            bind_layout,
-            pipeline_layout,
-            module,
-            pipelines: HashMap::new(),
-        }
-    }
-
-    fn prepare(&mut self, pattern: Pattern) {
-        for entry in pattern.stages().iter().copied().chain([pattern.output()]) {
-            self.pipelines.entry(entry).or_insert_with(|| {
-                self.device
-                    .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+        let mut pipelines = HashMap::new();
+        for pattern in [Pattern::Bayer, Pattern::XTrans] {
+            for entry in pattern.stages().iter().copied().chain([pattern.output()]) {
+                pipelines.entry(entry).or_insert_with(|| {
+                    device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
                         label: Some(entry),
-                        layout: Some(&self.pipeline_layout),
-                        module: &self.module,
+                        layout: Some(&pipeline_layout),
+                        module: &module,
                         entry_point: Some(entry),
                         compilation_options: Default::default(),
                         cache: None,
                     })
-            });
+                });
+            }
+        }
+        Self {
+            bind_layout,
+            pipelines,
         }
     }
 }
 
-fn with_kernels<T>(device: &Arc<wgpu::Device>, f: impl FnOnce(&mut Kernels) -> T) -> T {
+fn with_kernels<T>(device: &Arc<wgpu::Device>, f: impl FnOnce(&Kernels) -> Result<T>) -> Result<T> {
     let mut guard = KERNELS.lock().unwrap_or_else(|e| e.into_inner());
     if guard
         .as_ref()
-        .is_some_and(|kernels| !Arc::ptr_eq(&kernels.device, device))
+        .is_some_and(|(owner, _)| !Arc::ptr_eq(owner, device))
     {
         *guard = None;
     }
-    f(guard.get_or_insert_with(|| Kernels::new(device)))
+    let (_, kernels) = guard.get_or_insert_with(|| {
+        let kernels = scoped(device, || Ok(Kernels::new(device)));
+        (Arc::clone(device), kernels.map_err(|e| e.to_string()))
+    });
+    f(kernels.as_ref().map_err(|e| anyhow!("{}", e))?)
 }
 
-pub fn warm(device: &Arc<wgpu::Device>) {
-    with_kernels(device, |kernels| {
-        kernels.prepare(Pattern::Bayer);
-        kernels.prepare(Pattern::XTrans);
-    });
+pub(crate) fn active_domain(raw_image: &RawImage, min_size: usize) -> Option<Rect> {
+    let domain = raw_image
+        .active_area
+        .unwrap_or(Rect::new(Point::zero(), raw_image.dim()));
+    (domain.p.x + domain.d.w <= raw_image.width
+        && domain.p.y + domain.d.h <= raw_image.height
+        && domain.d.w >= min_size
+        && domain.d.h >= min_size)
+        .then_some(domain)
+}
+
+pub(crate) fn white_level(raw_image: &RawImage) -> f32 {
+    raw_image
+        .whitelevel
+        .0
+        .first()
+        .copied()
+        .unwrap_or(u16::MAX as u32) as f32
+}
+
+pub fn forget() {
+    *KERNELS.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+pub fn warm(device: &Arc<wgpu::Device>) -> Result<()> {
+    with_kernels(device, |_| Ok(()))
 }
 
 impl<'a> Mosaic<'a> {
@@ -295,23 +321,9 @@ impl<'a> Mosaic<'a> {
             Pattern::XTrans => return None,
         };
 
-        let full = Rect::new(Point::zero(), raw_image.dim());
-        let domain = raw_image.active_area.unwrap_or(full);
-        if domain.p.x + domain.d.w > raw_image.width
-            || domain.p.y + domain.d.h > raw_image.height
-            || domain.d.w < 64
-            || domain.d.h < 64
-        {
-            return None;
-        }
-
+        let domain = active_domain(raw_image, 64)?;
         let black = raw_image.blacklevel.as_bayer_array();
-        let white = raw_image
-            .whitelevel
-            .0
-            .first()
-            .copied()
-            .unwrap_or(u16::MAX as u32) as f32;
+        let white = white_level(raw_image);
 
         Some(Self {
             data,
@@ -329,6 +341,61 @@ impl<'a> Mosaic<'a> {
 
     pub fn domain(&self) -> Rect {
         self.domain
+    }
+
+    pub fn blur_radius(&self) -> Option<f32> {
+        let Rect { p, d } = self.domain;
+        let (x0, x1) = (p.x + 3, (p.x + d.w).saturating_sub(3));
+        let (y0, y1) = (p.y + 2, (p.y + d.h).saturating_sub(3));
+        if x1 <= x0 || y1 <= y0 {
+            return None;
+        }
+        let green = |y: usize, x: usize| self.colors[y % 6][x % 6] == 1;
+        let value = |y: usize, x: usize| {
+            (self.data[y * self.stride + x] as f32 - self.black[(y & 1) * 2 + (x & 1)]) * self.scale
+        };
+        let unreliable = |(by, bx): (usize, usize), (py, px): (usize, usize), bright: f32| {
+            let mut lone = true;
+            for y in by - 2..=by + 2 {
+                for x in bx - 2..=bx + 2 {
+                    if !green(y, x) || (y, x) == (by, bx) || (y, x) == (py, px) {
+                        continue;
+                    }
+                    let v = value(y, x);
+                    if v >= BLUR_CLIP {
+                        return true;
+                    }
+                    lone &= v * BLUR_LONE_RATIO < bright;
+                }
+            }
+            lone
+        };
+        let ratio = (y0..y1)
+            .into_par_iter()
+            .map(|y| {
+                let mut best = 1.0f32;
+                for x in (x0..x1).filter(|&x| green(y, x)) {
+                    let here = value(y, x);
+                    for nx in [x - 1, x + 1].into_iter().filter(|&nx| green(y + 1, nx)) {
+                        let there = value(y + 1, nx);
+                        let (bright, dim, at, other) = if here > there {
+                            (here, there, (y, x), (y + 1, nx))
+                        } else {
+                            (there, here, (y + 1, nx), (y, x))
+                        };
+                        if dim > BLUR_FLOOR
+                            && bright < BLUR_CLIP
+                            && bright > best * dim
+                            && !unreliable(at, other, bright)
+                        {
+                            best = bright / dim;
+                        }
+                    }
+                }
+                best
+            })
+            .reduce(|| 1.0, f32::max);
+        (ratio > 1.0).then(|| (1.0 / ratio.ln()).sqrt())
     }
 
     pub fn bin(&self) -> (Vec<[f32; 3]>, Dim2) {
@@ -382,23 +449,39 @@ impl<'a> Mosaic<'a> {
         (out, Dim2::new(width, height))
     }
 
-    pub fn develop(&self, context: &DecodeGpu, crop: Rect, finish: &Finish) -> Result<Rgb32FImage> {
+    pub fn develop(
+        &self,
+        crop: Rect,
+        finish: &Finish,
+        check_cancel: impl Fn() -> Result<()>,
+    ) -> Result<Rgb32FImage> {
         let started = Instant::now();
-        let result = scoped(&context.device, || {
+        let load = Load {
+            pixels: crop.d.w * crop.d.h,
+            demosaic: true,
+        };
+        let gpu = on_gpu(load, |context| {
             with_kernels(&context.device, |kernels| {
-                kernels.prepare(self.pattern);
                 self.run(kernels, context, crop, finish)
             })
         });
-        if result.is_ok() {
-            log::info!(
-                "GPU develop of {}x{} took {:?}",
-                crop.d.w,
-                crop.d.h,
-                started.elapsed()
-            );
-        }
-        result
+        let (processor, image) = match gpu {
+            Some(image) => ("GPU", image),
+            None => {
+                let demosaiced = self.demosaic(crop);
+                check_cancel()?;
+                let (width, height) = (crop.d.w as u32, crop.d.h as u32);
+                ("CPU", finish_rgb(&demosaiced, width, height, finish))
+            }
+        };
+        log::info!(
+            "{} develop of {}x{} took {:?}",
+            processor,
+            crop.d.w,
+            crop.d.h,
+            started.elapsed()
+        );
+        Ok(image)
     }
 
     fn params(&self) -> Params {
@@ -538,7 +621,7 @@ impl<'a> Mosaic<'a> {
                         self.stride as u32,
                         raw_base as u32,
                         crop_w,
-                        y0 * crop_w + x0,
+                        (y0 * crop_w + x0) * 3,
                     ],
                     ..base
                 };
