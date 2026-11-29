@@ -9,6 +9,7 @@ import { Invokes } from '../../types/invokes';
 import Dropdown from '../ui/Dropdown';
 import Switch from '../ui/Switch';
 import Text from '../ui/Text';
+import CountLabel from '../ui/CountLabel';
 import { TextVariants } from '../../types/typography';
 
 interface ImportCandidate {
@@ -275,7 +276,7 @@ export default function ImportReviewModal() {
             {t('modals.importReview.newFolder')}
           </span>
         )}
-        <span className="text-text-secondary text-xs tabular-nums">{node.count}</span>
+        <CountLabel>{node.count}</CountLabel>
       </div>
       {node.children.map((child) => renderFolder(child, depth + 1))}
     </div>
@@ -401,9 +402,9 @@ export default function ImportReviewModal() {
                     <span className="text-text-primary font-medium">
                       {new Date(`${day}T00:00:00`).toLocaleDateString(undefined, { dateStyle: 'full' })}
                     </span>
-                    <span className="text-text-secondary text-xs tabular-nums">
+                    <CountLabel>
                       {count}/{dayTiles.length}
-                    </span>
+                    </CountLabel>
                     {dateFormat && (
                       <span className="ml-auto truncate text-text-secondary text-xs font-mono">
                         {destination && `${basename(destination)}/`}
@@ -526,7 +527,7 @@ export default function ImportReviewModal() {
               <div className="flex items-center gap-2 py-1 text-sm">
                 <Folder className="shrink-0 text-text-secondary" size={14} />
                 <span className="truncate flex-1 text-text-primary">{destination && basename(destination)}</span>
-                <span className="text-text-secondary text-xs tabular-nums">{selectedTiles}</span>
+                <CountLabel>{selectedTiles}</CountLabel>
               </div>
               {folderTree.map((node) => renderFolder(node, 1))}
             </div>

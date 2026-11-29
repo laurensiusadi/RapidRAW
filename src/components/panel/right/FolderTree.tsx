@@ -34,6 +34,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { useDroppable } from '@dnd-kit/core';
 import Text from '../../ui/Text';
 import PanelHeader from '../../ui/PanelHeader';
+import CountLabel from '../../ui/CountLabel';
 import SearchField from '../../ui/SearchField';
 import { TextColors, TextVariants, TextWeights } from '../../../types/typography';
 import { useShallow } from 'zustand/react/shallow';
@@ -478,19 +479,7 @@ function AlbumTreeNode({
           <span className="block truncate">{item.name}</span>
         </span>
 
-        {imageCount > 0 && (
-          <Text
-            as="span"
-            variant={TextVariants.small}
-            color={TextColors.secondary}
-            className={clsx(
-              'ml-auto min-w-8 shrink-0 text-right tabular-nums transition-opacity ease-in-out duration-300',
-              showImageCounts ? 'opacity-100' : 'opacity-0',
-            )}
-          >
-            {imageCount}
-          </Text>
-        )}
+        {showImageCounts && imageCount > 0 && <CountLabel>{imageCount}</CountLabel>}
 
         {isGroup && (
           <div
@@ -711,19 +700,7 @@ const TreeNode = memo(function TreeNode({
           <span className="block truncate">{node.name}</span>
         </span>
 
-        {typeof node.imageCount === 'number' && node.imageCount > 0 && (
-          <Text
-            as="span"
-            variant={TextVariants.small}
-            color={TextColors.secondary}
-            className={clsx(
-              'ml-auto min-w-8 shrink-0 text-right tabular-nums transition-opacity ease-in-out duration-300',
-              showImageCounts ? 'opacity-100' : 'opacity-0',
-            )}
-          >
-            {node.imageCount}
-          </Text>
-        )}
+        {showImageCounts && !!node.imageCount && <CountLabel>{node.imageCount}</CountLabel>}
 
         {hasChildren && (
           <Text
@@ -1092,7 +1069,7 @@ function FolderTree({
                                 onToggle={onToggleFolder}
                                 selectedPath={selectedPath}
                                 pinnedFolders={pinnedFolders}
-                                showImageCounts={showImageCounts && isHovering}
+                                showImageCounts={showImageCounts}
                                 isInstantTransition={isInstantTransition}
                                 folderIcons={folderIcons}
                                 isLayoutDragging={isLayoutDragging}
@@ -1156,7 +1133,7 @@ function FolderTree({
                                 onSelectAlbum={onSelectAlbum}
                                 onContextMenu={onAlbumContextMenu}
                                 selectedAlbumId={activeAlbumId}
-                                showImageCounts={showImageCounts && isHovering}
+                                showImageCounts={showImageCounts}
                                 isLayoutDragging={isLayoutDragging}
                               />
                             </motion.div>
@@ -1244,7 +1221,7 @@ function FolderTree({
               onSelectAlbum={onSelectAlbum}
               searchQuery={searchQuery}
               selectedAlbumId={activeAlbumId}
-              showImageCounts={showImageCounts && isHovering}
+              showImageCounts={showImageCounts}
             />
 
             {filteredTrees && filteredTrees.length > 0 && (
@@ -1295,7 +1272,7 @@ function FolderTree({
                                 onToggle={onToggleFolder}
                                 selectedPath={selectedPath}
                                 pinnedFolders={pinnedFolders}
-                                showImageCounts={showImageCounts && isHovering}
+                                showImageCounts={showImageCounts}
                                 isInstantTransition={isInstantTransition}
                                 folderIcons={folderIcons}
                                 isLayoutDragging={isLayoutDragging}

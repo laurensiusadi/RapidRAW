@@ -1523,6 +1523,14 @@
     "header": {
       "cancel": "Отмена",
       "deselectAll": "Снять выделение со всех",
+      "imageCountFiltered_few": "{{shown}} из {{count}} изображений",
+      "imageCountFiltered_many": "{{shown}} из {{count}} изображений",
+      "imageCountFiltered_one": "{{shown}} из {{count}} изображения",
+      "imageCountFiltered_other": "{{shown}} из {{count}} изображения",
+      "imageCount_few": "{{count}} изображения",
+      "imageCount_many": "{{count}} изображений",
+      "imageCount_one": "{{count}} изображение",
+      "imageCount_other": "{{count}} изображения",
       "search": {
         "addFilterOrSearch": "Добавить фильтр или найти...",
         "indexingImages": "Индексация изображений...",
@@ -2232,7 +2240,7 @@
       "focusMode": "Фокусный режим",
       "focusModeDesc": "Закрывает другие панели при открытии одной из них.",
       "folderImageCounts": "Количество кадров в папках",
-      "folderImageCountsDesc": "Показывается при наведении на папку в дереве папок.",
+      "folderImageCountsDesc": "Показывается рядом с каждой папкой в дереве папок.",
       "font": "Шрифт",
       "fontDesc": "Шрифт интерфейса.",
       "hideCollapsedPanels": "Скрывать свёрнутые панели",

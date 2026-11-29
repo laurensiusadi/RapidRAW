@@ -1419,6 +1419,10 @@
     "header": {
       "cancel": "Abbrechen",
       "deselectAll": "Alle abwählen",
+      "imageCountFiltered_one": "{{shown}} von {{count}} Bild",
+      "imageCountFiltered_other": "{{shown}} von {{count}} Bildern",
+      "imageCount_one": "{{count}} Bild",
+      "imageCount_other": "{{count}} Bilder",
       "search": {
         "addFilterOrSearch": "Filter oder Suche hinzufügen...",
         "indexingImages": "Bilder werden indiziert...",
@@ -2090,7 +2094,7 @@
       "focusMode": "Fokusmodus",
       "focusModeDesc": "Schließt andere Panels, wenn du eines öffnest.",
       "folderImageCounts": "Bildanzahl im Ordner",
-      "folderImageCountsDesc": "Wird angezeigt, wenn du in der Ordnerstruktur auf einen Ordner zeigst.",
+      "folderImageCountsDesc": "Wird neben jedem Ordner in der Ordnerstruktur angezeigt.",
       "font": "Schriftart",
       "fontDesc": "Schriftart der Oberfläche.",
       "hideCollapsedPanels": "Eingeklappte Panels ausblenden",

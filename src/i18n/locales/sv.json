@@ -1419,6 +1419,10 @@
     "header": {
       "cancel": "Avbryt",
       "deselectAll": "Avmarkera alla",
+      "imageCountFiltered_one": "{{shown}} av {{count}} bild",
+      "imageCountFiltered_other": "{{shown}} av {{count}} bilder",
+      "imageCount_one": "{{count}} bild",
+      "imageCount_other": "{{count}} bilder",
       "search": {
         "addFilterOrSearch": "Lägg till filter eller sök…",
         "indexingImages": "Indexerar bilder…",
@@ -2091,7 +2095,7 @@
       "focusMode": "Fokusläge",
       "focusModeDesc": "Stänger andra paneler när du öppnar en.",
       "folderImageCounts": "Antal bilder i mappar",
-      "folderImageCountsDesc": "Visas när du håller pekaren över en mapp i mappträdet.",
+      "folderImageCountsDesc": "Visas bredvid varje mapp i mappträdet.",
       "font": "Typsnitt",
       "fontDesc": "Gränssnittets typsnitt.",
       "hideCollapsedPanels": "Dölj hopfällda paneler",

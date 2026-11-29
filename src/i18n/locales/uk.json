@@ -1523,6 +1523,14 @@
     "header": {
       "cancel": "Скасувати",
       "deselectAll": "Зняти виділення",
+      "imageCountFiltered_few": "{{shown}} з {{count}} зображень",
+      "imageCountFiltered_many": "{{shown}} з {{count}} зображень",
+      "imageCountFiltered_one": "{{shown}} з {{count}} зображення",
+      "imageCountFiltered_other": "{{shown}} з {{count}} зображення",
+      "imageCount_few": "{{count}} зображення",
+      "imageCount_many": "{{count}} зображень",
+      "imageCount_one": "{{count}} зображення",
+      "imageCount_other": "{{count}} зображення",
       "search": {
         "addFilterOrSearch": "Додати фільтр або шукати...",
         "indexingImages": "Індексування зображень...",
@@ -2233,7 +2241,7 @@
       "focusMode": "Режим фокусування",
       "focusModeDesc": "Закриває інші панелі, коли ви відкриваєте одну з них.",
       "folderImageCounts": "Кількість зображень у папках",
-      "folderImageCountsDesc": "Показується під час наведення на папку в дереві папок.",
+      "folderImageCountsDesc": "Показується поруч із кожною папкою в дереві папок.",
       "font": "Шрифт",
       "fontDesc": "Шрифт інтерфейсу.",
       "hideCollapsedPanels": "Приховувати згорнуті панелі",

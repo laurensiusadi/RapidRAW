@@ -1523,6 +1523,14 @@
     "header": {
       "cancel": "Atšaukti",
       "deselectAll": "Atžymėti viską",
+      "imageCountFiltered_few": "{{shown}} iš {{count}} nuotraukų",
+      "imageCountFiltered_many": "{{shown}} iš {{count}} nuotraukos",
+      "imageCountFiltered_one": "{{shown}} iš {{count}} nuotraukos",
+      "imageCountFiltered_other": "{{shown}} iš {{count}} nuotraukų",
+      "imageCount_few": "{{count}} nuotraukos",
+      "imageCount_many": "{{count}} nuotraukos",
+      "imageCount_one": "{{count}} nuotrauka",
+      "imageCount_other": "{{count}} nuotraukų",
       "search": {
         "addFilterOrSearch": "Pridėti filtrą arba ieškoti...",
         "indexingImages": "Indeksuojamos nuotraukos...",
@@ -2233,7 +2241,7 @@
       "focusMode": "Susikaupimo režimas",
       "focusModeDesc": "Atidarius skydelį uždaro kitus.",
       "folderImageCounts": "Nuotraukų skaičius aplankuose",
-      "folderImageCountsDesc": "Rodoma užvedus pelę ant aplanko aplankų medyje.",
+      "folderImageCountsDesc": "Rodoma šalia kiekvieno aplanko aplankų medyje.",
       "font": "Šriftas",
       "fontDesc": "Sąsajos šriftas.",
       "hideCollapsedPanels": "Visiškai paslėpti suskleistus skydelius",

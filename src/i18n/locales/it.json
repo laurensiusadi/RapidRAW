@@ -1471,6 +1471,12 @@
     "header": {
       "cancel": "Annulla",
       "deselectAll": "Deseleziona Tutto",
+      "imageCountFiltered_many": "{{shown}} di {{count}} immagini",
+      "imageCountFiltered_one": "{{shown}} di {{count}} immagine",
+      "imageCountFiltered_other": "{{shown}} di {{count}} immagini",
+      "imageCount_many": "{{count}} immagini",
+      "imageCount_one": "{{count}} immagine",
+      "imageCount_other": "{{count}} immagini",
       "search": {
         "addFilterOrSearch": "Aggiungi filtro o cerca...",
         "indexingImages": "Indicizzazione Immagini...",
@@ -2161,7 +2167,7 @@
       "focusMode": "Modalità Focus",
       "focusModeDesc": "Chiude gli altri pannelli quando ne apri uno.",
       "folderImageCounts": "Conteggi Immagini Cartelle",
-      "folderImageCountsDesc": "Mostrati quando passi con il mouse su una cartella nell'albero delle cartelle.",
+      "folderImageCountsDesc": "Mostrati accanto a ogni cartella nell'albero delle cartelle.",
       "font": "Carattere",
       "fontDesc": "Carattere dell'interfaccia.",
       "hideCollapsedPanels": "Nascondi Pannelli Ridotti",

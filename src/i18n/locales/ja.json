@@ -1419,6 +1419,10 @@
     "header": {
       "cancel": "キャンセル",
       "deselectAll": "すべての選択を解除",
+      "imageCountFiltered_one": "{{count}} 枚中 {{shown}} 枚の画像",
+      "imageCountFiltered_other": "{{count}} 枚中 {{shown}} 枚の画像",
+      "imageCount_one": "{{count}} 枚の画像",
+      "imageCount_other": "{{count}} 枚の画像",
       "search": {
         "addFilterOrSearch": "フィルターまたは検索を追加...",
         "indexingImages": "画像をインデックス中...",
@@ -2090,7 +2094,7 @@
       "focusMode": "フォーカスモード",
       "focusModeDesc": "パネルを開くと、他のパネルを閉じます。",
       "folderImageCounts": "フォルダ内画像数",
-      "folderImageCountsDesc": "フォルダツリーでフォルダにカーソルを合わせると表示されます。",
+      "folderImageCountsDesc": "フォルダツリーの各フォルダの横に表示されます。",
       "font": "フォント",
       "fontDesc": "インターフェースの書体です。",
       "hideCollapsedPanels": "折りたたんだパネルを非表示",

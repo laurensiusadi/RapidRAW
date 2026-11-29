@@ -1523,6 +1523,14 @@
     "header": {
       "cancel": "Zrušit",
       "deselectAll": "Odznačit vše",
+      "imageCountFiltered_few": "{{shown}} z {{count}} snímků",
+      "imageCountFiltered_many": "{{shown}} z {{count}} snímku",
+      "imageCountFiltered_one": "{{shown}} z {{count}} snímku",
+      "imageCountFiltered_other": "{{shown}} z {{count}} snímků",
+      "imageCount_few": "{{count}} snímky",
+      "imageCount_many": "{{count}} snímku",
+      "imageCount_one": "{{count}} snímek",
+      "imageCount_other": "{{count}} snímků",
       "search": {
         "addFilterOrSearch": "Přidat filtr nebo hledat...",
         "indexingImages": "Indexování snímků...",
@@ -2233,7 +2241,7 @@
       "focusMode": "Focus mode",
       "focusModeDesc": "Při otevření panelu zavře ostatní panely.",
       "folderImageCounts": "Počet snímků ve složce",
-      "folderImageCountsDesc": "Zobrazí se po najetí myší na složku ve stromu složek.",
+      "folderImageCountsDesc": "Zobrazuje se vedle každé složky ve stromu složek.",
       "font": "Písmo",
       "fontDesc": "Písmo rozhraní.",
       "hideCollapsedPanels": "Skrýt sbalené panely",

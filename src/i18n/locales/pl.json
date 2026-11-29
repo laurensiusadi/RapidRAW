@@ -1523,6 +1523,14 @@
     "header": {
       "cancel": "Anuluj",
       "deselectAll": "Odznacz wszystko",
+      "imageCountFiltered_few": "{{shown}} z {{count}} obrazów",
+      "imageCountFiltered_many": "{{shown}} z {{count}} obrazów",
+      "imageCountFiltered_one": "{{shown}} z {{count}} obrazu",
+      "imageCountFiltered_other": "{{shown}} z {{count}} obrazu",
+      "imageCount_few": "{{count}} obrazy",
+      "imageCount_many": "{{count}} obrazów",
+      "imageCount_one": "{{count}} obraz",
+      "imageCount_other": "{{count}} obrazu",
       "search": {
         "addFilterOrSearch": "Dodaj filtr lub wyszukaj...",
         "indexingImages": "Indeksowanie obrazów...",
@@ -2232,7 +2240,7 @@
       "focusMode": "Tryb skupienia",
       "focusModeDesc": "Zamyka inne panele, gdy otwierasz jeden.",
       "folderImageCounts": "Licznik obrazów w folderze",
-      "folderImageCountsDesc": "Wyświetlany po najechaniu na folder w drzewie folderów.",
+      "folderImageCountsDesc": "Wyświetlany obok każdego folderu w drzewie folderów.",
       "font": "Czcionka",
       "fontDesc": "Krój pisma interfejsu.",
       "hideCollapsedPanels": "Ukryj zwinięte panele",

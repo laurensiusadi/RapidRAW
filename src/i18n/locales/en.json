@@ -1422,6 +1422,10 @@
     "header": {
       "cancel": "Cancel",
       "deselectAll": "Deselect All",
+      "imageCountFiltered_one": "{{shown}} of {{count}} image",
+      "imageCountFiltered_other": "{{shown}} of {{count}} images",
+      "imageCount_one": "{{count}} image",
+      "imageCount_other": "{{count}} images",
       "search": {
         "addFilterOrSearch": "Add filter or search...",
         "indexingImages": "Indexing Images...",
@@ -2093,7 +2097,7 @@
       "focusMode": "Focus Mode",
       "focusModeDesc": "Closes other panels when you open one.",
       "folderImageCounts": "Folder Image Counts",
-      "folderImageCountsDesc": "Shown when you hover a folder in the folder tree.",
+      "folderImageCountsDesc": "Shown next to each folder in the folder tree.",
       "font": "Font",
       "fontDesc": "Typeface of the interface.",
       "hideCollapsedPanels": "Hide Collapsed Panels",

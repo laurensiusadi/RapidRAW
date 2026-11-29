@@ -1471,6 +1471,12 @@
     "header": {
       "cancel": "Cancelar",
       "deselectAll": "Deseleccionar todo",
+      "imageCountFiltered_many": "{{shown}} de {{count}} imágenes",
+      "imageCountFiltered_one": "{{shown}} de {{count}} imagen",
+      "imageCountFiltered_other": "{{shown}} de {{count}} imágenes",
+      "imageCount_many": "{{count}} imágenes",
+      "imageCount_one": "{{count}} imagen",
+      "imageCount_other": "{{count}} imágenes",
       "search": {
         "addFilterOrSearch": "Añadir filtro o buscar...",
         "indexingImages": "Indexando imágenes...",
@@ -2161,7 +2167,7 @@
       "focusMode": "Modo de enfoque",
       "focusModeDesc": "Cierra los demás paneles cuando abres uno.",
       "folderImageCounts": "Recuentos de imágenes en carpetas",
-      "folderImageCountsDesc": "Se muestra al pasar el ratón por una carpeta del árbol de carpetas.",
+      "folderImageCountsDesc": "Se muestra junto a cada carpeta del árbol de carpetas.",
       "font": "Fuente",
       "fontDesc": "Tipo de letra de la interfaz.",
       "hideCollapsedPanels": "Ocultar paneles contraídos",

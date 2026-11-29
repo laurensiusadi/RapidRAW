@@ -1419,6 +1419,10 @@
     "header": {
       "cancel": "Annuleren",
       "deselectAll": "Alles deselecteren",
+      "imageCountFiltered_one": "{{shown}} van {{count}} afbeelding",
+      "imageCountFiltered_other": "{{shown}} van {{count}} afbeeldingen",
+      "imageCount_one": "{{count}} afbeelding",
+      "imageCount_other": "{{count}} afbeeldingen",
       "search": {
         "addFilterOrSearch": "Filter toevoegen of zoeken...",
         "indexingImages": "Afbeeldingen indexeren...",
@@ -2091,7 +2095,7 @@
       "focusMode": "Focusmodus",
       "focusModeDesc": "Sluit andere panelen wanneer je er een opent.",
       "folderImageCounts": "Aantal afbeeldingen in map",
-      "folderImageCountsDesc": "Wordt getoond wanneer je een map in de mappenstructuur aanwijst.",
+      "folderImageCountsDesc": "Wordt naast elke map in de mappenstructuur getoond.",
       "font": "Lettertype",
       "fontDesc": "Lettertype van de interface.",
       "hideCollapsedPanels": "Ingeklapte panelen verbergen",

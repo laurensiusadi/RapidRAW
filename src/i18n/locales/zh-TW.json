@@ -1419,6 +1419,10 @@
     "header": {
       "cancel": "取消",
       "deselectAll": "取消全選",
+      "imageCountFiltered_one": "{{shown}} / {{count}} 張影像",
+      "imageCountFiltered_other": "{{shown}} / {{count}} 張影像",
+      "imageCount_one": "{{count}} 張影像",
+      "imageCount_other": "{{count}} 張影像",
       "search": {
         "addFilterOrSearch": "新增過濾或搜尋...",
         "indexingImages": "索引影像中...",
@@ -2090,7 +2094,7 @@
       "focusMode": "專注模式",
       "focusModeDesc": "開啟一個面板時關閉其他面板。",
       "folderImageCounts": "資料夾影像計數",
-      "folderImageCountsDesc": "在資料夾樹中將游標停在資料夾上時顯示。",
+      "folderImageCountsDesc": "顯示在資料夾樹中每個資料夾旁。",
       "font": "字型",
       "fontDesc": "介面的字型。",
       "hideCollapsedPanels": "隱藏折疊的面板",

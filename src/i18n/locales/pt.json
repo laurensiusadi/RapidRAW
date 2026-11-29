@@ -1471,6 +1471,12 @@
     "header": {
       "cancel": "Cancelar",
       "deselectAll": "Deselecionar Tudo",
+      "imageCountFiltered_many": "{{shown}} de {{count}} imagens",
+      "imageCountFiltered_one": "{{shown}} de {{count}} imagem",
+      "imageCountFiltered_other": "{{shown}} de {{count}} imagens",
+      "imageCount_many": "{{count}} imagens",
+      "imageCount_one": "{{count}} imagem",
+      "imageCount_other": "{{count}} imagens",
       "search": {
         "addFilterOrSearch": "Adicionar filtro ou pesquisar...",
         "indexingImages": "Indexando Imagens...",
@@ -2161,7 +2167,7 @@
       "focusMode": "Modo de Foco",
       "focusModeDesc": "Fecha os outros painéis quando você abre um.",
       "folderImageCounts": "Contagens de Imagem de Pasta",
-      "folderImageCountsDesc": "Exibidas ao passar o mouse sobre uma pasta na árvore de pastas.",
+      "folderImageCountsDesc": "Exibidas ao lado de cada pasta na árvore de pastas.",
       "font": "Fonte",
       "fontDesc": "Fonte da interface.",
       "hideCollapsedPanels": "Ocultar Painéis Recolhidos",

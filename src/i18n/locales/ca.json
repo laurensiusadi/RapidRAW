@@ -1471,6 +1471,12 @@
     "header": {
       "cancel": "Cancel·lar",
       "deselectAll": "Desseleccionar-ho tot",
+      "imageCountFiltered_many": "{{shown}} de {{count}} imatges",
+      "imageCountFiltered_one": "{{shown}} de {{count}} imatge",
+      "imageCountFiltered_other": "{{shown}} de {{count}} imatges",
+      "imageCount_many": "{{count}} imatges",
+      "imageCount_one": "{{count}} imatge",
+      "imageCount_other": "{{count}} imatges",
       "search": {
         "addFilterOrSearch": "Afegir filtre o cercar...",
         "indexingImages": "S'estan indexant les imatges...",
@@ -2161,7 +2167,7 @@
       "focusMode": "Mode de concentració",
       "focusModeDesc": "Tanca els altres taulers quan n'obres un.",
       "folderImageCounts": "Recomptes d'imatges a les carpetes",
-      "folderImageCountsDesc": "Es mostra en passar el ratolí per una carpeta de l'arbre de carpetes.",
+      "folderImageCountsDesc": "Es mostra al costat de cada carpeta de l'arbre de carpetes.",
       "font": "Tipus de lletra",
       "fontDesc": "Tipus de lletra de la interfície.",
       "hideCollapsedPanels": "Amagar els panells plegats",

@@ -44,7 +44,7 @@ import SettingsPanel from './SettingsPanel';
 
 import LibraryGrid from './library/LibraryGrid';
 import { JobsMenu } from './library/JobsMenu';
-import { SearchInput, ViewOptionsDropdown } from './library/LibraryHeader';
+import { LibraryImageCount, SearchInput, ViewOptionsDropdown } from './library/LibraryHeader';
 
 interface MainLibraryProps {
   activePath: string | null;
@@ -554,7 +554,10 @@ export default function MainLibrary(props: MainLibraryProps) {
         ) : (
           <>
             <div className="min-w-0">
-              <Text variant={TextVariants.headline}>{t('library.header.title')}</Text>
+              <div className="flex items-baseline gap-3">
+                <Text variant={TextVariants.headline}>{t('library.header.title')}</Text>
+                <LibraryImageCount shownList={props.imageList} />
+              </div>
               {!props.isAndroid && (
                 <div className="flex items-center gap-2">
                   {props.currentFolderPath ? (

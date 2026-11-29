@@ -1419,6 +1419,10 @@
     "header": {
       "cancel": "취소",
       "deselectAll": "모두 선택 해제",
+      "imageCountFiltered_one": "이미지 {{count}}개 중 {{shown}}개",
+      "imageCountFiltered_other": "이미지 {{count}}개 중 {{shown}}개",
+      "imageCount_one": "이미지 {{count}}개",
+      "imageCount_other": "이미지 {{count}}개",
       "search": {
         "addFilterOrSearch": "필터 추가 또는 검색...",
         "indexingImages": "이미지 색인 중...",
@@ -2090,7 +2094,7 @@
       "focusMode": "집중 모드",
       "focusModeDesc": "패널을 열면 다른 패널을 닫습니다.",
       "folderImageCounts": "폴더 이미지 개수",
-      "folderImageCountsDesc": "폴더 트리에서 폴더 위에 마우스를 올리면 표시됩니다.",
+      "folderImageCountsDesc": "폴더 트리의 각 폴더 옆에 표시됩니다.",
       "font": "글꼴",
       "fontDesc": "인터페이스 글꼴입니다.",
       "hideCollapsedPanels": "접힌 패널 숨기기",

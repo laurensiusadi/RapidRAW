@@ -11,7 +11,9 @@ import {
   FlagStatus,
   SortCriteria,
   SortDirection,
+  ImageFile,
 } from '../../../types/library';
+import { buildImageGroups } from '../../../utils/imageGrouping';
 import {
   LibraryViewMode,
   ExifOverlay,
@@ -20,6 +22,7 @@ import {
   ThumbnailAspectRatio,
 } from '../../../types/settings';
 import Text from '../../ui/Text';
+import CountLabel from '../../ui/CountLabel';
 import { TextColors, TextVariants, TextWeights } from '../../../types/typography';
 import Button from '../../ui/Button';
 import Switch from '../../ui/Switch';
@@ -36,6 +39,8 @@ import {
   SortOrderButton,
   ViewOptionSection,
 } from './ViewOptionControls';
+
+const countImages = (list: ImageFile[]) => list.filter((image) => !image.is_video && !image.is_video_project).length;
 
 function DropdownMenu({ buttonContent, buttonTitle, children, contentClassName = 'w-56' }: any) {
   const [isOpen, setOpen] = useState(false);
@@ -314,6 +319,30 @@ export function SearchInput({ indexingProgress, isIndexing }: any) {
         )}
       </div>
     </motion.div>
+  );
+}
+
+export function LibraryImageCount({ shownList }: { shownList: ImageFile[] }) {
+  const { t } = useTranslation();
+  const imageList = useLibraryStore((state) => state.imageList);
+  const grouping = useSettingsStore((state) => state.appSettings?.grouping ?? 'off');
+  const groupEditedFiles = useSettingsStore((state) => state.appSettings?.groupEditedFiles ?? true);
+
+  const total = useMemo(
+    () =>
+      countImages(grouping === 'off' ? imageList : buildImageGroups(imageList, grouping, groupEditedFiles).displayList),
+    [imageList, grouping, groupEditedFiles],
+  );
+  const shown = useMemo(() => countImages(shownList), [shownList]);
+
+  if (imageList.length === 0) return null;
+
+  return (
+    <CountLabel>
+      {shown < total
+        ? t('library.header.imageCountFiltered', { shown, count: total })
+        : t('library.header.imageCount', { count: total })}
+    </CountLabel>
   );
 }
 

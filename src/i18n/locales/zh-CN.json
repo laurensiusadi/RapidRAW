@@ -1419,6 +1419,10 @@
     "header": {
       "cancel": "取消",
       "deselectAll": "取消全选",
+      "imageCountFiltered_one": "{{shown}} / {{count}} 张图像",
+      "imageCountFiltered_other": "{{shown}} / {{count}} 张图像",
+      "imageCount_one": "{{count}} 张图像",
+      "imageCount_other": "{{count}} 张图像",
       "search": {
         "addFilterOrSearch": "添加过滤或搜索...",
         "indexingImages": "索引图像中...",
@@ -2090,7 +2094,7 @@
       "focusMode": "专注模式",
       "focusModeDesc": "打开一个面板时关闭其他面板。",
       "folderImageCounts": "文件夹图像计数",
-      "folderImageCountsDesc": "在文件夹树中悬停于文件夹上时显示。",
+      "folderImageCountsDesc": "显示在文件夹树中每个文件夹旁。",
       "font": "字体",
       "fontDesc": "界面的字体。",
       "hideCollapsedPanels": "隐藏折叠的面板",
