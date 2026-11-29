@@ -75,7 +75,7 @@ const parseAnalyticsPacket = async (buffer: ArrayBuffer) => {
 };
 
 interface TauriListenerProps {
-  refreshAllFolderTrees: () => void;
+  refreshAllFolderTrees: () => Promise<void>;
   handleSelectSubfolder: (path: string, isNewRoot?: boolean, preloadedImages?: any[], expandParents?: boolean) => void;
   refreshImageList: () => void;
   markGenerated: (path: string) => void;
@@ -129,6 +129,17 @@ export function useTauriListeners({
     let isEffectActive = true;
     let aiTaggingJobId: string | null = null;
     const modelDownloadJobIds: Record<string, string> = {};
+    let importTreeRefreshPending = false;
+
+    // One rescan at a time, a second apart, so slow scans of large libraries throttle themselves.
+    const refreshTreesDuringImport = () => {
+      if (importTreeRefreshPending) return;
+      importTreeRefreshPending = true;
+      window.setTimeout(async () => {
+        if (isEffectActive) await refs.current.refreshAllFolderTrees();
+        importTreeRefreshPending = false;
+      }, 1000);
+    };
 
     const refreshIfInside = (target: string | null) => {
       const currentPath = useLibraryStore.getState().currentFolderPath;
@@ -398,11 +409,12 @@ export function useTauriListeners({
           });
       }),
       listen('import-progress', (event: any) => {
-        if (isEffectActive)
-          useProcessStore.getState().setImportState({
-            path: event.payload.path,
-            progress: { current: event.payload.current, total: event.payload.total },
-          });
+        if (!isEffectActive) return;
+        useProcessStore.getState().setImportState({
+          path: event.payload.path,
+          progress: { current: event.payload.current, total: event.payload.total },
+        });
+        refreshTreesDuringImport();
       }),
       listen('import-complete', () => {
         if (isEffectActive) {

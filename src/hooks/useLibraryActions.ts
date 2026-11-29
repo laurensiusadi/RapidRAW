@@ -213,6 +213,9 @@ const applyWithAutoAdvance = (changedPaths: string[], undoable: boolean, applyCh
   }
 };
 
+// Only the newest tree rescan may apply, so a slow one started mid-import can't overwrite the final counts.
+let latestTreeRefresh = 0;
+
 export function useLibraryActions(handleImageSelect?: (path: string, openInEditor?: boolean) => void) {
   const handleRate = useCallback((newRating: number, paths?: string[]) => {
     const { imageRatings, imageList, setLibrary } = useLibraryStore.getState();
@@ -500,6 +503,7 @@ export function useLibraryActions(handleImageSelect?: (path: string, openInEdito
   );
 
   const refreshAllFolderTrees = useCallback(async () => {
+    const refreshId = ++latestTreeRefresh;
     const { rootPaths, expandedFolders, setLibrary } = useLibraryStore.getState();
     const { appSettings } = useSettingsStore.getState();
 
@@ -532,7 +536,7 @@ export function useLibraryActions(handleImageSelect?: (path: string, openInEdito
         updates.pinnedFolderTrees = [];
       }
 
-      if (Object.keys(updates).length > 0) {
+      if (refreshId === latestTreeRefresh && Object.keys(updates).length > 0) {
         setLibrary(updates);
       }
     } catch (err) {
