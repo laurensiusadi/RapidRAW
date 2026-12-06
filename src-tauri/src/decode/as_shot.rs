@@ -51,7 +51,7 @@ pub fn as_shot_from_bytes(path: &str, file_bytes: &[u8]) -> AsShot {
 
 fn read_from_bytes(source_path: &str, file_bytes: &[u8]) -> Option<AsShot> {
     if is_raw_file(source_path) {
-        return crate::decode::raw_processing::read_as_shot(file_bytes);
+        return crate::decode::raw_processing::read_as_shot(source_path, file_bytes);
     }
     if crate::decode::formats::is_video_file(source_path) {
         let source_peak = crate::video::ffmpeg::probe(Path::new(source_path))

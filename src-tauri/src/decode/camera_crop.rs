@@ -1,9 +1,18 @@
+use crate::library::file_ops::read_file_mapped;
+use crate::metadata::exif_processing::read_exif;
+use crate::render::gpu::context::app_handle;
+use crate::render::gpu::fallback::{load_record, store_record};
+use exif::{In, Tag};
 use rawler::decoders::Orientation;
 use rawler::formats::tiff::GenericTiffReader;
 use rawler::formats::tiff::reader::TiffReader;
 use rawler::imgop::{Dim2, Point, Rect};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::path::Path;
+use std::sync::Mutex;
+use std::time::UNIX_EPOCH;
 
 /// The crop the camera applied to its own JPEG, in pixels of the developed and oriented frame.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -108,6 +117,118 @@ pub fn place(sensor_crop: Rect, frame: Rect, orientation: Orientation) -> Option
     })
 }
 
+/// What the camera writes to both the RAW and the JPEG of one exposure.
+#[derive(Debug, PartialEq)]
+pub struct Shot {
+    make: String,
+    model: String,
+    time: String,
+    sub_seconds: Option<String>,
+}
+
+impl Shot {
+    pub fn new(make: &str, model: &str, time: &str, sub_seconds: Option<&str>) -> Option<Self> {
+        let clean = |text: &str| text.trim_matches(['\0', ' ']).to_string();
+        let shot = Self {
+            make: clean(make),
+            model: clean(model),
+            time: clean(time),
+            sub_seconds: sub_seconds.map(clean).filter(|text| !text.is_empty()),
+        };
+        (!shot.make.is_empty() && !shot.model.is_empty() && !shot.time.is_empty()).then_some(shot)
+    }
+}
+
+const JPEG_EXTENSIONS: [&str; 4] = ["JPG", "jpg", "JPEG", "jpeg"];
+
+/// Oriented pixel size of the JPEG the camera saved with this RAW: the file of the same name
+/// in the same folder whose EXIF holds the same camera and capture time.
+fn camera_jpeg_size(raw_path: &Path, shot: &Shot) -> Option<(u32, u32)> {
+    let jpeg_path = JPEG_EXTENSIONS
+        .iter()
+        .map(|extension| raw_path.with_extension(extension))
+        .find(|path| path.is_file())?;
+    let exif = read_exif(&read_file_mapped(&jpeg_path).ok()?)?;
+    let text = |tag: Tag| match &exif.get_field(tag, In::PRIMARY)?.value {
+        exif::Value::Ascii(lines) => Some(String::from_utf8_lossy(lines.first()?).into_owned()),
+        _ => None,
+    };
+    let jpeg_shot = Shot::new(
+        &text(Tag::Make)?,
+        &text(Tag::Model)?,
+        &text(Tag::DateTimeOriginal)?,
+        text(Tag::SubSecTimeOriginal).as_deref(),
+    )?;
+    if jpeg_shot != *shot {
+        return None;
+    }
+    let (width, height) = image::image_dimensions(&jpeg_path).ok()?;
+    let turned = exif
+        .get_field(Tag::Orientation, In::PRIMARY)
+        .and_then(|field| field.value.get_uint(0))
+        .is_some_and(|orientation| (5..=8).contains(&orientation));
+    Some(if turned {
+        (height, width)
+    } else {
+        (width, height)
+    })
+}
+
+/// The crop of a camera JPEG of `size` in the oriented `frame`. The JPEG has to keep one side
+/// of the frame to the pixel and be shorter on the other, where it sits in the middle.
+fn centred(frame: (u32, u32), size: (u32, u32)) -> Option<CameraCrop> {
+    let ((frame_width, frame_height), (width, height)) = (frame, size);
+    let keeps_one_side = (width == frame_width && height < frame_height)
+        || (height == frame_height && width < frame_width);
+    (keeps_one_side && width > 0 && height > 0).then(|| CameraCrop {
+        x: (frame_width - width) / 2,
+        y: (frame_height - height) / 2,
+        width,
+        height,
+        frame_width,
+        frame_height,
+    })
+}
+
+const REMEMBERED_FILE: &str = "camera_jpeg_crops.json";
+static REMEMBERED: Mutex<Option<HashMap<String, CameraCrop>>> = Mutex::new(None);
+
+/// Names a RAW file wherever it is moved: file name, size and modification time.
+fn file_key(raw_path: &Path) -> Option<String> {
+    let metadata = std::fs::metadata(raw_path).ok()?;
+    let modified = metadata.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+    Some(format!(
+        "{}|{}|{}",
+        raw_path.file_name()?.to_string_lossy(),
+        metadata.len(),
+        modified.as_secs()
+    ))
+}
+
+/// The crop of the JPEG the camera saved with this RAW. A crop found once is remembered in
+/// the app data folder and stays the default after the JPEG is moved or deleted.
+pub fn from_camera_jpeg(raw_path: &Path, shot: &Shot, frame: (u32, u32)) -> Option<CameraCrop> {
+    let found = camera_jpeg_size(raw_path, shot).and_then(|size| centred(frame, size));
+    if app_handle().is_none() {
+        return found;
+    }
+    let key = file_key(raw_path)?;
+    let mut remembered = REMEMBERED.lock().unwrap_or_else(|e| e.into_inner());
+    let remembered =
+        remembered.get_or_insert_with(|| load_record(REMEMBERED_FILE).unwrap_or_default());
+    match found {
+        Some(crop) if remembered.get(&key) != Some(&crop) => {
+            remembered.insert(key, crop);
+            // ponytail: rewrites the whole file for each new photo, move it to a database
+            // table if this ever holds more than a few thousand photos
+            store_record(REMEMBERED_FILE, Some(&*remembered));
+            Some(crop)
+        }
+        Some(crop) => Some(crop),
+        None => remembered.get(&key).copied(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -176,6 +297,40 @@ mod tests {
         );
         assert_eq!(portrait.scaled_to(1440, 1920), Some((179, 0, 1081, 1920)));
         assert_eq!(portrait.scaled_to(1080, 1920), None);
+    }
+
+    #[test]
+    fn a_camera_jpeg_keeps_one_side_of_the_frame_and_sits_in_the_middle() {
+        let crop = |frame, size| centred(frame, size).map(|c| (c.x, c.y, c.width, c.height));
+        assert_eq!(crop((4000, 3000), (4000, 2248)), Some((0, 376, 4000, 2248)));
+        assert_eq!(crop((3000, 4000), (2248, 4000)), Some((376, 0, 2248, 4000)));
+        assert_eq!(crop((4000, 3000), (3000, 3000)), Some((500, 0, 3000, 3000)));
+        for not_the_camera_jpeg in [(4000, 3000), (2000, 1124), (3998, 2248), (4000, 3200)] {
+            assert_eq!(crop((4000, 3000), not_the_camera_jpeg), None);
+        }
+    }
+
+    #[test]
+    fn captures_match_on_camera_and_time_whatever_the_padding() {
+        let raw = Shot::new("FUJIFILM", "XQ2", "2025:11:17 16:28:32", None);
+        assert!(raw.is_some());
+        assert_eq!(
+            raw,
+            Shot::new("FUJIFILM\0", "XQ2 ", "2025:11:17 16:28:32\0", Some(""))
+        );
+        assert_ne!(
+            raw,
+            Shot::new("FUJIFILM", "XQ2", "2025:11:17 16:28:33", None)
+        );
+        assert_ne!(
+            raw,
+            Shot::new("FUJIFILM", "XQ1", "2025:11:17 16:28:32", None)
+        );
+        assert_ne!(
+            raw,
+            Shot::new("FUJIFILM", "XQ2", "2025:11:17 16:28:32", Some("40"))
+        );
+        assert_eq!(Shot::new("FUJIFILM", "XQ2", "", None), None);
     }
 
     #[test]
