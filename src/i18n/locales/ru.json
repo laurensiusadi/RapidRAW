@@ -1939,6 +1939,7 @@
       "dateFormat": "Формат даты",
       "deleteAfterImport": "Удалять исходные файлы после успешного импорта",
       "deleteWarning": "Файлы будут перемещены в системную корзину.",
+      "ejectAfterImport": "Извлечь карту после импорта",
       "fileNaming": "Именование файлов",
       "folderOrganization": "Структура папок",
       "notUniqueWarning": "Без {original_filename}, {original_filename_number} или {sequence} файлы могут получить одинаковые имена. Такие файлы не импортируются.",

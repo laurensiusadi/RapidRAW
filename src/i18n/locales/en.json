@@ -1812,6 +1812,7 @@
       "dateFormat": "Date Format",
       "deleteAfterImport": "Delete originals after successful import",
       "deleteWarning": "Files will be moved to the system trash.",
+      "ejectAfterImport": "Eject card after import",
       "fileNaming": "File Naming",
       "folderOrganization": "Folder Organization",
       "notUniqueWarning": "Without {original_filename}, {original_filename_number} or {sequence}, files may get the same name. Those files are not imported.",

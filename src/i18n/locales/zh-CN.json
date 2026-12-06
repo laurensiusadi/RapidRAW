@@ -1809,6 +1809,7 @@
       "dateFormat": "日期格式",
       "deleteAfterImport": "成功导入后删除原始文件",
       "deleteWarning": "文件将被移至系统回收站。",
+      "ejectAfterImport": "导入后弹出存储卡",
       "fileNaming": "文件命名",
       "folderOrganization": "文件夹组织",
       "notUniqueWarning": "如果不包含 {original_filename}、{original_filename_number} 或 {sequence}，文件可能会重名。重名的文件不会被导入。",

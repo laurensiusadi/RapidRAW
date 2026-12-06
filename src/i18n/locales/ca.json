@@ -1874,6 +1874,7 @@
       "dateFormat": "Format de data",
       "deleteAfterImport": "Eliminar els originals després d'una importació correcta",
       "deleteWarning": "Els fitxers es mouran a la paperera del sistema.",
+      "ejectAfterImport": "Expulsa la targeta després d'importar",
       "fileNaming": "Nomenclatura de fitxers",
       "folderOrganization": "Organització de carpetes",
       "notUniqueWarning": "Sense {original_filename}, {original_filename_number} o {sequence}, diversos fitxers poden rebre el mateix nom. Aquests fitxers no s'importen.",

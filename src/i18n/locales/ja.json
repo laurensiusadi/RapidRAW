@@ -1809,6 +1809,7 @@
       "dateFormat": "日付形式",
       "deleteAfterImport": "インポート完了後に元のファイルを削除",
       "deleteWarning": "ファイルはシステムのゴミ箱に移動されます。",
+      "ejectAfterImport": "読み込み後にカードを取り出す",
       "fileNaming": "ファイル名の命名",
       "folderOrganization": "フォルダ構成",
       "notUniqueWarning": "{original_filename}、{original_filename_number}、{sequence} のいずれも含まれない場合、ファイル名が重複することがあります。重複したファイルはインポートされません。",

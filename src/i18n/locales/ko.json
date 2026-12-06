@@ -1809,6 +1809,7 @@
       "dateFormat": "날짜 형식",
       "deleteAfterImport": "가져오기 성공 후 원본 삭제",
       "deleteWarning": "파일이 시스템 휴지통으로 이동됩니다.",
+      "ejectAfterImport": "가져온 후 카드 꺼내기",
       "fileNaming": "파일 이름 지정",
       "folderOrganization": "폴더 정리",
       "notUniqueWarning": "{original_filename}, {original_filename_number}, {sequence} 중 하나도 없으면 파일 이름이 중복될 수 있습니다. 중복된 파일은 가져오지 않습니다.",

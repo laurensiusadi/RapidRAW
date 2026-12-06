@@ -1809,6 +1809,7 @@
       "dateFormat": "Datumsformat",
       "deleteAfterImport": "Originale nach erfolgreichem Import löschen",
       "deleteWarning": "Dateien werden in den Systempapierkorb verschoben.",
+      "ejectAfterImport": "Karte nach dem Import auswerfen",
       "fileNaming": "Dateibenennung",
       "folderOrganization": "Ordnerorganisation",
       "notUniqueWarning": "Ohne {original_filename}, {original_filename_number} oder {sequence} können Dateien denselben Namen erhalten. Diese Dateien werden nicht importiert.",

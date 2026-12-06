@@ -1874,6 +1874,7 @@
       "dateFormat": "Formato de Data",
       "deleteAfterImport": "Excluir originais após importação bem-sucedida",
       "deleteWarning": "Os arquivos serão movidos para a lixeira do sistema.",
+      "ejectAfterImport": "Ejetar o cartão após a importação",
       "fileNaming": "Nomeação de Arquivos",
       "folderOrganization": "Organização de Pastas",
       "notUniqueWarning": "Sem {original_filename}, {original_filename_number} ou {sequence}, vários arquivos podem receber o mesmo nome. Esses arquivos não são importados.",

@@ -1940,6 +1940,7 @@
       "dateFormatPlaceholder": "např. RRRR/MM-DD",
       "deleteAfterImport": "Po úspěšném importu smazat originály",
       "deleteWarning": "Soubory budou přesunuty do koše systému.",
+      "ejectAfterImport": "Po importu vysunout kartu",
       "fileNaming": "Pojmenování souborů",
       "folderOrganization": "Organizace složek",
       "notUniqueWarning": "Bez {original_filename}, {original_filename_number} nebo {sequence} mohou soubory dostat stejný název. Takové soubory se neimportují.",

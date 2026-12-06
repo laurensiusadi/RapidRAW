@@ -766,6 +766,7 @@ pub fn run() {
             library::presets::handle_import_presets_from_folders,
             library::lr_catalog_import::import_lightroom_catalog,
             library::import::scan_import_source,
+            library::import::removable_import_source,
             library::import::get_import_candidates,
             library::import::read_import_previews,
             library::import::check_import_folders,

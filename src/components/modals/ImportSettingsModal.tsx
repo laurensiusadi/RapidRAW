@@ -1,10 +1,14 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { invoke } from '@tauri-apps/api/core';
+import { Invokes } from '../../types/invokes';
 import Switch from '../ui/Switch';
 import { FILENAME_VARIABLES, isUniqueFilenameTemplate } from '../../types/export';
 import Text from '../ui/Text';
 import { TextVariants } from '../../types/typography';
 import { useModalGate, useUIStore } from '../../store/useUIStore';
+
+const EJECT_KEY = 'importEjectAfterImport';
 
 interface ImportSettingsModalProps {
   fileCount: number;
@@ -21,7 +25,24 @@ export default function ImportSettingsModal({ fileCount, isOpen, onClose, onSave
 
   const [filenameTemplate, setFilenameTemplate] = useState('{original_filename}');
   const [deleteAfterImport, setDeleteAfterImport] = useState(false);
+  const [isRemovableSource, setIsRemovableSource] = useState(false);
+  const [ejectAfterImport, setEjectAfterImport] = useState(() => localStorage.getItem(EJECT_KEY) === 'true');
   const filenameInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let isCurrent = true;
+    const path = useUIStore.getState().importSourcePaths[0];
+    setIsRemovableSource(false);
+    if (path) {
+      invoke<string | null>(Invokes.RemovableImportSource, { path })
+        .then((volume) => isCurrent && setIsRemovableSource(volume !== null))
+        .catch(() => {});
+    }
+    return () => {
+      isCurrent = false;
+    };
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -44,9 +65,10 @@ export default function ImportSettingsModal({ fileCount, isOpen, onClose, onSave
       organizeByDate: dateFolderFormat !== null,
       dateFolderFormat: dateFolderFormat ?? '',
       deleteAfterImport,
+      ejectAfterImport: isRemovableSource && ejectAfterImport,
     });
     onClose();
-  }, [onSave, onClose, filenameTemplate, deleteAfterImport]);
+  }, [onSave, onClose, filenameTemplate, deleteAfterImport, isRemovableSource, ejectAfterImport]);
 
   const handleKeyDown = useCallback(
     (e: any) => {
@@ -142,6 +164,17 @@ export default function ImportSettingsModal({ fileCount, isOpen, onClose, onSave
               <Text variant={TextVariants.small} className="mt-1">
                 {t('modals.importSettings.deleteWarning')}
               </Text>
+            )}
+            {isRemovableSource && (
+              <Switch
+                checked={ejectAfterImport}
+                className="mt-3"
+                label={t('modals.importSettings.ejectAfterImport')}
+                onChange={(checked: boolean) => {
+                  setEjectAfterImport(checked);
+                  localStorage.setItem(EJECT_KEY, String(checked));
+                }}
+              />
             )}
           </div>
         </div>

@@ -39,6 +39,86 @@ pub fn start_removable_volume_watcher(app_handle: AppHandle) {
     });
 }
 
+/// The removable disk (or one with a DCIM folder) that holds `path`, never the system disk.
+pub fn removable_volume_of(path: &Path) -> Option<PathBuf> {
+    let disks = Disks::new_with_refreshed_list();
+    let disk = disks
+        .list()
+        .iter()
+        .filter(|d| path.starts_with(d.mount_point()))
+        .max_by_key(|d| d.mount_point().components().count())?;
+    let mount = disk.mount_point();
+    let is_system = mount == Path::new("/")
+        || std::env::var_os("SystemDrive").is_some_and(|drive| mount.starts_with(drive));
+    (!is_system && (disk.is_removable() || mount.join("DCIM").is_dir()))
+        .then(|| mount.to_path_buf())
+}
+
+#[tauri::command]
+pub fn removable_import_source(path: String) -> Option<String> {
+    removable_volume_of(Path::new(&path)).map(|mount| mount.to_string_lossy().into_owned())
+}
+
+pub fn eject_volume(mount: &Path) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let mut command = {
+        let mut command = std::process::Command::new("diskutil");
+        command.arg("eject").arg(mount);
+        command
+    };
+    #[cfg(target_os = "linux")]
+    let mut command = {
+        let mut command = std::process::Command::new("gio");
+        command.args(["mount", "-e"]).arg(mount);
+        command
+    };
+    #[cfg(target_os = "windows")]
+    let mut command = {
+        use std::os::windows::process::CommandExt;
+        let drive = mount.to_string_lossy();
+        let drive = drive.trim_end_matches('\\');
+        let is_drive_letter =
+            matches!(drive.as_bytes(), [letter, b':'] if letter.is_ascii_alphabetic());
+        if !is_drive_letter {
+            return Err(format!("{drive} is not a drive letter"));
+        }
+        // ponytail: the shell's Eject verb reports no result, so a busy card looks ejected here.
+        let script = format!(
+            "(New-Object -ComObject Shell.Application).Namespace(17).ParseName('{drive}').InvokeVerb('Eject')"
+        );
+        let mut command = std::process::Command::new("powershell");
+        command
+            .args(["-NoProfile", "-Command", &script])
+            .creation_flags(0x0800_0000);
+        command
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
+    return Err(format!(
+        "Ejecting {} is not supported here",
+        mount.display()
+    ));
+
+    #[cfg(any(target_os = "macos", target_os = "linux", target_os = "windows"))]
+    {
+        let output = command.output().map_err(|e| e.to_string())?;
+        if output.status.success() {
+            return Ok(());
+        }
+        let message = String::from_utf8_lossy(&output.stderr);
+        let message = if message.trim().is_empty() {
+            String::from_utf8_lossy(&output.stdout)
+        } else {
+            message
+        };
+        Err(message
+            .trim()
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .to_string())
+    }
+}
+
 /// Lists supported images in an import source: everything under DCIM if present, otherwise up to 4 levels deep.
 #[tauri::command]
 pub async fn scan_import_source(folder: String) -> Result<Vec<String>, String> {
@@ -294,5 +374,11 @@ mod tests {
         assert!(dupes[std::ffi::OsStr::new("DSC_0001.jpg")]);
         assert!(!dupes[std::ffi::OsStr::new("DSC_0002.jpg")]);
         fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn system_disk_is_never_a_removable_import_source() {
+        assert_eq!(removable_volume_of(Path::new("/")), None);
+        assert_eq!(removable_volume_of(&std::env::temp_dir()), None);
     }
 }

@@ -430,6 +430,11 @@ export function useTauriListeners({
           }
         }
       }),
+      listen<{ volume: string; error: string | null }>('import-eject', ({ payload }) => {
+        if (!isEffectActive) return;
+        if (payload.error) toast.error(`Could not eject ${payload.volume}: ${payload.error}`);
+        else toast.success(`Ejected ${payload.volume}. It is safe to remove.`);
+      }),
       listen('removable-volume-mounted', async (event: any) => {
         const folder = event.payload as string;
         const files = await invoke<string[]>(Invokes.ScanImportSource, { folder }).catch(() => []);

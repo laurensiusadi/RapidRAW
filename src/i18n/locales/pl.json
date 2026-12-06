@@ -1939,6 +1939,7 @@
       "dateFormat": "Format daty",
       "deleteAfterImport": "Usuń oryginały po pomyślnym imporcie",
       "deleteWarning": "Pliki zostaną przeniesione do systemowego kosza.",
+      "ejectAfterImport": "Wysuń kartę po zaimportowaniu",
       "fileNaming": "Nazewnictwo plików",
       "folderOrganization": "Organizacja folderów",
       "notUniqueWarning": "Bez {original_filename}, {original_filename_number} lub {sequence} pliki mogą otrzymać tę samą nazwę. Takie pliki nie zostaną zaimportowane.",

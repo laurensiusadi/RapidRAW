@@ -1834,6 +1834,7 @@
       "dateFormatPlaceholder": "t.ex. YYYY/MM-DD",
       "deleteAfterImport": "Radera originalen efter en lyckad import",
       "deleteWarning": "Filerna flyttas till systemets papperskorg.",
+      "ejectAfterImport": "Mata ut kortet efter import",
       "fileNaming": "Filnamngivning",
       "folderOrganization": "Mappstruktur",
       "notUniqueWarning": "Utan {original_filename}, {original_filename_number} eller {sequence} kan filer få samma namn. Sådana filer importeras inte.",

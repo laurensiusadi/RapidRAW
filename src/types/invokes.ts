@@ -62,6 +62,7 @@ export enum Invokes {
   ImportLightroomCatalog = 'import_lightroom_catalog',
   ImportFiles = 'import_files',
   ScanImportSource = 'scan_import_source',
+  RemovableImportSource = 'removable_import_source',
   GetImportCandidates = 'get_import_candidates',
   ReadImportPreviews = 'read_import_previews',
   CheckImportFolders = 'check_import_folders',

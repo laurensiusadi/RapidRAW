@@ -1810,6 +1810,7 @@
       "dateFormatPlaceholder": "ví dụ: YYYY/MM-DD",
       "deleteAfterImport": "Xoá ảnh gốc sau khi nhập xong",
       "deleteWarning": "Tệp sẽ được chuyển vào thùng rác của hệ thống.",
+      "ejectAfterImport": "Đẩy thẻ nhớ ra sau khi nhập",
       "fileNaming": "Đặt tên tệp",
       "folderOrganization": "Sắp xếp thư mục",
       "notUniqueWarning": "Nếu không có {original_filename}, {original_filename_number} hoặc {sequence}, các tệp có thể trùng tên. Những tệp đó sẽ không được nhập.",

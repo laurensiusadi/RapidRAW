@@ -1940,6 +1940,7 @@
       "dateFormatPlaceholder": "pvz., YYYY/MM-DD",
       "deleteAfterImport": "Ištrinti originalus po sėkmingo importavimo",
       "deleteWarning": "Failai bus perkelti į sistemos šiukšlinę.",
+      "ejectAfterImport": "Importavus išstumti kortelę",
       "fileNaming": "Failų pervadinimas",
       "folderOrganization": "Aplankų organizavimas",
       "notUniqueWarning": "Be {original_filename}, {original_filename_number} arba {sequence}, failai gali gauti vienodus pavadinimus. Tokie failai nebus importuoti.",

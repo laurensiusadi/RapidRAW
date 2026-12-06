@@ -53,6 +53,8 @@ pub struct ImportSettings {
     pub organize_by_date: bool,
     pub date_folder_format: String,
     pub delete_after_import: bool,
+    #[serde(default)]
+    pub eject_after_import: bool,
 }
 
 #[cfg(target_os = "macos")]
@@ -814,6 +816,7 @@ pub async fn import_files(
     let _ = app_handle.emit("import-start", serde_json::json!({ "total": total_files }));
 
     tauri::async_runtime::spawn_blocking(move || {
+        let mut any_failed = false;
         for (i, source_path_str) in source_paths.iter().enumerate() {
             let _ = app_handle.emit(
                 "import-progress",
@@ -999,6 +1002,7 @@ pub async fn import_files(
             if let Err(e) = import_result {
                 eprintln!("Failed to import {}: {}", source_path_str, e);
                 let _ = app_handle.emit("import-error", e);
+                any_failed = true;
                 continue;
             }
         }
@@ -1008,6 +1012,26 @@ pub async fn import_files(
             serde_json::json!({ "current": total_files, "total": total_files, "path": "" }),
         );
         let _ = app_handle.emit("import-complete", ());
+
+        if settings.eject_after_import
+            && let Some(volume) = source_paths
+                .first()
+                .and_then(|path| crate::library::import::removable_volume_of(Path::new(path)))
+        {
+            let error = if any_failed {
+                Some("some files were not imported".to_string())
+            } else {
+                crate::library::import::eject_volume(&volume).err()
+            };
+            let name = volume
+                .file_name()
+                .unwrap_or(volume.as_os_str())
+                .to_string_lossy();
+            let _ = app_handle.emit(
+                "import-eject",
+                serde_json::json!({ "volume": name, "error": error }),
+            );
+        }
     });
 
     Ok(())

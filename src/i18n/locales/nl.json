@@ -1810,6 +1810,7 @@
       "dateFormatPlaceholder": "bijv. YYYY/MM-DD",
       "deleteAfterImport": "Originelen verwijderen na succesvolle import",
       "deleteWarning": "Bestanden worden verplaatst naar de systeemprullenbak.",
+      "ejectAfterImport": "Kaart uitwerpen na importeren",
       "fileNaming": "Bestandsnaamgeving",
       "folderOrganization": "Maporganisatie",
       "notUniqueWarning": "Zonder {original_filename}, {original_filename_number} of {sequence} kunnen bestanden dezelfde naam krijgen. Die bestanden worden niet geïmporteerd.",

@@ -1809,6 +1809,7 @@
       "dateFormat": "日期格式",
       "deleteAfterImport": "成功匯入後刪除原始檔案",
       "deleteWarning": "檔案將被移至垃圾桶。",
+      "ejectAfterImport": "匯入後退出記憶卡",
       "fileNaming": "檔案命名",
       "folderOrganization": "資料夾組織",
       "notUniqueWarning": "如果不包含 {original_filename}、{original_filename_number} 或 {sequence}，檔案可能會重名。重名的檔案不會被匯入。",

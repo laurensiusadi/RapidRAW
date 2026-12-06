@@ -1940,6 +1940,7 @@
       "dateFormatPlaceholder": "напр., YYYY/MM-DD",
       "deleteAfterImport": "Видаляти оригінали після успішного імпорту",
       "deleteWarning": "Файли буде переміщено до системного кошика.",
+      "ejectAfterImport": "Вилучити картку після імпорту",
       "fileNaming": "Найменування файлів",
       "folderOrganization": "Структура папок",
       "notUniqueWarning": "Без {original_filename}, {original_filename_number} або {sequence} файли можуть отримати однакові імена. Такі файли не імпортуються.",

@@ -1874,6 +1874,7 @@
       "dateFormat": "Formato Data",
       "deleteAfterImport": "Elimina originali dopo importazione completata",
       "deleteWarning": "I file verranno spostati nel cestino di sistema.",
+      "ejectAfterImport": "Espelli la scheda dopo l'importazione",
       "fileNaming": "Nomenclatura File",
       "folderOrganization": "Organizzazione Cartelle",
       "notUniqueWarning": "Senza {original_filename}, {original_filename_number} o {sequence}, più file possono ricevere lo stesso nome. Questi file non vengono importati.",
