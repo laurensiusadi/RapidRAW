@@ -252,6 +252,17 @@ pub(crate) fn try_load_embedded_raw_preview(
     }
 }
 
+/// An embedded preview of the whole sensor frame, cropped the way the camera cropped its JPEG.
+fn with_camera_crop(preview: DynamicImage, source_path: &str) -> DynamicImage {
+    match as_shot(source_path)
+        .camera_crop
+        .and_then(|crop| crop.scaled_to(preview.width(), preview.height()))
+    {
+        Some((x, y, width, height)) => preview.crop_imm(x, y, width, height),
+        None => preview,
+    }
+}
+
 pub fn generate_thumbnail_data(
     path_str: &str,
     gpu_context: Option<&GpuContext>,
@@ -346,7 +357,7 @@ fn generate_thumbnail_data_with_metadata(
         && untouched()
         && let Some(preview) = try_load_embedded_raw_preview(&source_path, thumbnail_size)
     {
-        return Ok(preview);
+        return Ok(with_camera_crop(preview, &source_path_str));
     }
 
     if let (Some(context), Some(meta)) = (gpu_context, metadata)

@@ -1,5 +1,6 @@
 use crate::adjustments::capture_sharpening::Capture;
 use crate::decode::as_shot::AsShot;
+use crate::decode::camera_crop;
 use crate::decode::demosaic::{Mosaic, black_levels, mosaic_domain};
 use crate::decode::develop::{self, Camera, Finish};
 use crate::decode::hot_pixels::repair_hot_pixels;
@@ -463,16 +464,21 @@ fn mosaic_crop(raw_image: &RawImage, domain: Rect) -> Rect {
     )
 }
 
+/// The rectangle of the raw image that developing keeps, before orientation.
+fn developed_frame(raw_image: &RawImage) -> Option<Rect> {
+    Some(match raw_image.photometric {
+        RawPhotometricInterpretation::Cfa(_) => mosaic_crop(raw_image, mosaic_domain(raw_image)?),
+        _ => linear_crop(raw_image),
+    })
+}
+
 pub fn developed_dimensions(file_bytes: &[u8]) -> Option<(u32, u32)> {
     let source = RawSource::new_from_slice(file_bytes);
     let decoder = rawler::get_decoder(&source).ok()?;
     let raw_image = decoder
         .raw_image(&source, &RawDecodeParams::default(), true)
         .ok()?;
-    let crop = match raw_image.photometric {
-        RawPhotometricInterpretation::Cfa(_) => mosaic_crop(&raw_image, mosaic_domain(&raw_image)?),
-        _ => linear_crop(&raw_image),
-    };
+    let crop = developed_frame(&raw_image)?;
     let (width, height) = (crop.d.w as u32, crop.d.h as u32);
     Some(
         if develop::swaps_axes(metadata_orientation(decoder.as_ref(), &source).ok()?) {
@@ -557,6 +563,13 @@ pub fn read_as_shot(file_bytes: &[u8]) -> Option<AsShot> {
             is_monochrome,
         ),
         source_peak: 1.0,
+        camera_crop: camera_crop::sensor_crop(file_bytes).and_then(|sensor_crop| {
+            camera_crop::place(
+                sensor_crop,
+                developed_frame(&raw_image)?,
+                metadata_orientation(decoder.as_ref(), &source).ok()?,
+            )
+        }),
     })
 }
 

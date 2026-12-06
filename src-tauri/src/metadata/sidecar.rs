@@ -128,6 +128,9 @@ pub fn is_image_edited(
     {
         return true;
     }
+    if develop_defaults.contains_key("crop") && adj.get("crop").is_none_or(Value::is_null) {
+        return true;
+    }
 
     if adj
         .get("orientationSteps")
