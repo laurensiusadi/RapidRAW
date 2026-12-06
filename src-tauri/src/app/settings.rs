@@ -711,6 +711,8 @@ pub struct AppSettings {
     #[serde(default)]
     pub ai_cache_limits_migrated_v1: Option<bool>,
     #[serde(default)]
+    pub auto_lens_correction_migrated_v1: Option<bool>,
+    #[serde(default)]
     pub library_view_mode: Option<String>,
     #[serde(default = "default_export_presets")]
     pub export_presets: Vec<ExportPreset>,
@@ -959,6 +961,7 @@ impl Default for AppSettings {
             linux_gpu_optimization_migrated_v1: Some(true),
             linux_wgpu_renderer_migrated_v1: Some(true),
             ai_cache_limits_migrated_v1: Some(true),
+            auto_lens_correction_migrated_v1: Some(true),
             library_view_mode: Some("flat".to_string()),
             export_presets: default_export_presets(),
             my_lenses: Some(Vec::new()),
@@ -1041,7 +1044,10 @@ impl Default for AppSettings {
             video_export: None,
             video_media_pool: None,
             immich: crate::integrations::immich::ImmichSettings::default(),
-            develop_defaults: Default::default(),
+            develop_defaults: crate::adjustments::develop_defaults::DevelopDefaultsSettings {
+                auto_lens_correction: true,
+                ..Default::default()
+            },
             slider_reset_target: None,
         }
     }
@@ -1267,6 +1273,12 @@ fn read_settings_from_disk(app_handle: &AppHandle) -> Result<AppSettings, String
             }
         }
         settings.ai_cache_limits_migrated_v1 = Some(true);
+        settings_modified = true;
+    }
+
+    if !settings.auto_lens_correction_migrated_v1.unwrap_or(false) {
+        settings.develop_defaults.auto_lens_correction = true;
+        settings.auto_lens_correction_migrated_v1 = Some(true);
         settings_modified = true;
     }
 

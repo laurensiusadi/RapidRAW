@@ -899,3 +899,24 @@ pub fn get_lens_correction_info(path: String, selection: Value) -> Option<LensCo
     let reference = crate::video::timelapse::frame_path(&parse_virtual_path(&path).0, None);
     resolve(reference.as_deref().unwrap_or(&path), &selection).map(|r| r.info.clone())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn xq2_uses_the_xq1_fixed_lens_profile() {
+        let db: LensDatabase =
+            quick_xml::de::from_str(include_str!("../../lensfun_db/compact-fujifilm.xml")).unwrap();
+        let shot = Shot {
+            make: "FUJIFILM".to_string(),
+            model: "XQ2".to_string(),
+            focal: Some(6.4),
+            ..Default::default()
+        };
+        let resolved = db.resolve(&shot, &None).unwrap();
+        assert_eq!(resolved.info.model, "XQ1");
+        assert!(resolved.profile.distortion.is_some());
+        assert!(resolved.profile.tca.is_some());
+    }
+}

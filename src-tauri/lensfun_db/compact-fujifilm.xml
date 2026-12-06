@@ -262,6 +262,13 @@
 
     <camera>
         <maker>Fujifilm</maker>
+        <model>XQ2</model>
+        <mount>fujiXQ1</mount>
+        <cropfactor>3.91</cropfactor>
+    </camera>
+
+    <camera>
+        <maker>Fujifilm</maker>
         <model>FinePix A370</model>
         <mount>fujiA370</mount>
         <cropfactor>6.03</cropfactor>
