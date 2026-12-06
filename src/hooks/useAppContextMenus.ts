@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import {
   Aperture,
   Check,
+  GalleryThumbnails,
   Eraser,
   ClipboardPaste,
   Copy,
@@ -72,6 +73,7 @@ import {
   canCreateFrom,
   editHistory,
   editorMenu,
+  followProjectCopy,
   followProjectDelete,
   isPhotoFile,
   isProjectPath,
@@ -86,6 +88,7 @@ import {
   videoKind,
 } from '../store/videoIntegration';
 import { exportVideoFrame } from '../store/videoExport';
+import { thumbnailFromFrame } from '../store/videoThumbnail';
 import { useSettingsStore } from '../store/useSettingsStore';
 import { getOpenImageDefaults, hasCustomDefaults, openImageHasCustomDefaults } from '../utils/developDefaults';
 import { Invokes } from '../types/invokes';
@@ -397,6 +400,15 @@ export function useAppContextMenus(latestProps: UseAppContextMenusProps) {
           onClick: () => void exportVideoFrame(),
           shortcut: 'video_export_frame',
         },
+        ...(videoKind() === 'clip'
+          ? [
+              {
+                label: t('video.thumbnail.fromFrame'),
+                icon: GalleryThumbnails,
+                onClick: () => void thumbnailFromFrame(),
+              },
+            ]
+          : []),
         ...buildEditInOptions(selectedImage.path),
         ...(osPlatform !== 'android'
           ? [
@@ -441,7 +453,7 @@ export function useAppContextMenus(latestProps: UseAppContextMenusProps) {
         },
         {
           needsLook: true,
-          videoOnly: true,
+          projectOnly: true,
           label: t('contextMenus.editor.copyPasteSettings'),
           icon: Settings,
           onClick: () => setUI({ isCopyPasteSettingsModalOpen: true }),
@@ -654,6 +666,25 @@ export function useAppContextMenus(latestProps: UseAppContextMenusProps) {
       const openShortcut =
         inLibrary && useLibraryStore.getState().libraryActivePath === path ? ('open_image' as const) : undefined;
 
+      const handleDuplicate = async (sourcePath: string) => {
+        try {
+          await followProjectCopy([sourcePath], () =>
+            invoke(Invokes.DuplicateFile, {
+              path: sourcePath,
+              targetAlbumId: activeAlbumId || null,
+            }),
+          );
+          if (activeAlbumId) {
+            const sortedTree = await invoke<AlbumItem[]>(Invokes.GetAlbums);
+            setLibrary({ albumTree: sortedTree });
+          }
+          await props.refreshImageList();
+        } catch (err) {
+          console.error('Failed to duplicate file:', err);
+          toast.error(t('contextMenus.toasts.failedDuplicate', { err }));
+        }
+      };
+
       if (finalSelection.some(isProjectPath)) {
         const single = finalSelection.length === 1;
         showContextMenu(event.clientX, event.clientY, [
@@ -670,6 +701,12 @@ export function useAppContextMenus(latestProps: UseAppContextMenusProps) {
             icon: Copy,
             onClick: () => setProcess({ copiedFilePaths: finalSelection, isCopied: true }),
             shortcut: keysActOnSelection ? 'copy_files' : undefined,
+          },
+          {
+            disabled: !single,
+            icon: CopyPlus,
+            label: t('contextMenus.thumbnail.duplicateProject'),
+            onClick: () => handleDuplicate(finalSelection[0]),
           },
           { icon: FileEdit, label: renameLabel, onClick: () => props.handleRenameFiles(finalSelection) },
           { type: OPTION_SEPARATOR },
@@ -886,7 +923,7 @@ export function useAppContextMenus(latestProps: UseAppContextMenusProps) {
         icon: Clapperboard,
         label: t('contextMenus.library.newVideoProject'),
         disabled: !canCreateFrom(finalSelection),
-        shortcut: keysActOnSelection && inLibrary ? 'new_video_project' : undefined,
+        shortcut: keysActOnSelection && (inLibrary || videoKind() !== 'project') ? 'new_video_project' : undefined,
         onClick: () => newVideoProjectFrom(finalSelection),
       };
       const addToProjects = projectsToAddTo().map((recent) => ({
@@ -943,13 +980,7 @@ export function useAppContextMenus(latestProps: UseAppContextMenusProps) {
               icon: Users,
               onClick: () =>
                 setUI({
-                  cullingModalState: {
-                    isOpen: true,
-                    progress: null,
-                    suggestions: null,
-                    error: null,
-                    pathsToCull: finalSelection,
-                  },
+                  cullingModalState: { isOpen: true, pathsToCull: finalSelection },
                 }),
               disabled: selectionCount < 2,
             },
@@ -1141,22 +1172,7 @@ export function useAppContextMenus(latestProps: UseAppContextMenusProps) {
               label: t('contextMenus.thumbnail.physicalCopy'),
               icon: Copy,
               disabled: !isSingleSelection,
-              onClick: async () => {
-                try {
-                  await invoke(Invokes.DuplicateFile, {
-                    path: finalSelection[0],
-                    targetAlbumId: activeAlbumId || null,
-                  });
-                  if (activeAlbumId) {
-                    const sortedTree = await invoke<AlbumItem[]>(Invokes.GetAlbums);
-                    setLibrary({ albumTree: sortedTree });
-                  }
-                  await props.refreshImageList();
-                } catch (err) {
-                  console.error('Failed to duplicate file:', err);
-                  toast.error(t('contextMenus.toasts.failedDuplicate', { err }));
-                }
-              },
+              onClick: () => handleDuplicate(finalSelection[0]),
             },
           ],
         },

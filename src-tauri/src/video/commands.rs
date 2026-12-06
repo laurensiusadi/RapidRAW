@@ -10,7 +10,7 @@ use tauri::{AppHandle, Manager};
 use crate::app::settings::load_settings;
 use crate::app::state::{AppState, PreviewTask};
 use crate::decode::formats::{is_audio_file, is_raw_file, is_video_file};
-use crate::decode::image_loader::get_or_decode_pristine;
+use crate::decode::image_loader::{get_or_decode_pristine, still_dimensions};
 use crate::decode::white_balance::WhiteBalance;
 use crate::library::sidecars::parse_virtual_path;
 use crate::render::color_space::OutputColorSpace;
@@ -19,7 +19,7 @@ use crate::render::gpu::context::get_or_init_gpu_context;
 use crate::render::gpu::processor::RenderOutputPrecision;
 use crate::render::options::{RenderOptions, resolve_render_options};
 use crate::video::blocking;
-use crate::video::camera_log::CameraLog;
+use crate::video::camera_log::{CameraLog, camera_input};
 use crate::video::compose::{Packing, pack, upload_rgba8};
 use crate::video::engine::look::{FrameView, Look, LookTarget, MaskCache, render_look};
 use crate::video::engine::shutter::StillShutter;
@@ -45,8 +45,7 @@ pub struct FrameSize {
     height: u32,
     #[serde(skip_serializing_if = "Option::is_none")]
     is_raw: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    as_shot_white_balance: Option<WhiteBalance>,
+    as_shot_white_balance: WhiteBalance,
 }
 
 fn source_path(path: &str) -> std::path::PathBuf {
@@ -63,6 +62,9 @@ pub async fn video_probe(path: String, app_handle: AppHandle) -> Result<MediaInf
             return crate::video::timelapse::probe(&source);
         }
         let settings = load_settings(app_handle.clone()).unwrap_or_default();
+        if let Some((width, height)) = still_dimensions(&source, &settings) {
+            return Ok(MediaInfo::still(width, height, is_raw_file(&source)));
+        }
         let state = app_handle.state::<AppState>();
         let (image, _) = get_or_decode_pristine(&state, &source, &settings, None)?;
         let (width, height) = image.dimensions();
@@ -72,13 +74,15 @@ pub async fn video_probe(path: String, app_handle: AppHandle) -> Result<MediaInf
 }
 
 pub fn shown_info(
+    app: &AppHandle,
     source: &Path,
     log: Option<CameraLog>,
+    lut: Option<&str>,
     deflicker: Option<bool>,
 ) -> Result<MediaInfo, String> {
     Ok(MediaInfo {
         deflicker: crate::video::timelapse::deflicker(source, deflicker.unwrap_or_default(), false),
-        ..ffmpeg::probe(source)?.with_log(log)
+        ..ffmpeg::probe(source)?.with_camera(camera_input(app, log, lut))
     })
 }
 
@@ -87,6 +91,7 @@ pub async fn video_seek(
     path: String,
     time: f64,
     log: Option<CameraLog>,
+    lut: Option<String>,
     deflicker: Option<bool>,
     shutter: Option<StillShutter>,
     app_handle: AppHandle,
@@ -96,7 +101,7 @@ pub async fn video_seek(
     let app = app_handle.clone();
     let image = blocking(move || {
         let source = source_path(&seek_path);
-        let info = shown_info(&source, log, deflicker)?;
+        let info = shown_info(&app, &source, log, lut.as_deref(), deflicker)?;
         crate::decode::as_shot::record_source_peak(&seek_path, info.source_peak());
         let blurred = match &shutter {
             Some(shutter) => {
@@ -151,7 +156,7 @@ pub async fn install_image(
         width,
         height,
         is_raw: source.is_raw.then_some(true),
-        as_shot_white_balance: source.is_raw.then_some(source.as_shot.white_balance),
+        as_shot_white_balance: source.as_shot.white_balance,
     };
     let (installed, done) = tokio::sync::oneshot::channel();
     worker
@@ -303,6 +308,7 @@ fn filmstrip(
         keyframes_only: info.duration > LONG_MEDIA_SECONDS,
         low_delay: false,
         device_scale: None,
+        gpu_orients: false,
     })?;
     let mut sprite: Option<image::RgbImage> = None;
     let mut pixels = Vec::new();
@@ -520,6 +526,7 @@ fn grade_filmstrip(
                 footage: true,
                 view: FrameView::default(),
                 grain_frame: index as u64,
+                noise_key: crate::video::hash_of(path),
             },
             look,
             options,

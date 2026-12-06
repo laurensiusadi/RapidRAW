@@ -13,6 +13,7 @@ use image::{DynamicImage, GenericImageView};
 use rayon::prelude::*;
 use wgpu::util::DeviceExt;
 
+use crate::adjustments::lut_processing::Lut;
 use crate::render::color_space::with_shader_prelude;
 use crate::render::gpu::context::GpuContext;
 
@@ -29,6 +30,7 @@ const MAP_SHARE: u64 = 32;
 const MIN_MAP_CACHE_BYTES: u64 = 64 << 20;
 const MAP_CACHE_BYTES: u64 = 256 << 20;
 const UPLOAD_STRIP_BYTES: usize = 16 << 20;
+const LUT_TEXTURES: usize = 4;
 const COMMON_SOURCE: &str = include_str!("../../shaders/compute_common.wgsl");
 const COMMON_PARAMS: &str =
     "struct Params { grid: Grid }\n@group(0) @binding(7) var<uniform> params: Params;\n";
@@ -74,10 +76,11 @@ pub enum Group {
     Flow,
     RangeMask,
     Stamps,
+    Denoise,
 }
 
 impl Group {
-    const ALL: [Group; 12] = [
+    const ALL: [Group; 13] = [
         Group::Common,
         Group::Transform,
         Group::Relight,
@@ -90,6 +93,7 @@ impl Group {
         Group::Flow,
         Group::RangeMask,
         Group::Stamps,
+        Group::Denoise,
     ];
 
     fn source(self) -> (&'static str, &'static [&'static str]) {
@@ -142,7 +146,11 @@ impl Group {
             ),
             Group::Pixelate => (include_str!("../../shaders/pixelate.wgsl"), &["px_apply"]),
             Group::Video => (
-                include_str!("../../shaders/video.wgsl"),
+                concat!(
+                    include_str!("../../shaders/video.wgsl"),
+                    "\n",
+                    include_str!("../../shaders/lut.wgsl")
+                ),
                 &[
                     "vd_to_working",
                     "vd_frame_to_working",
@@ -158,6 +166,7 @@ impl Group {
                     "vc_composite",
                     "vc_pin",
                     "vc_transition",
+                    "vc_glitch",
                     "vc_wash",
                     "vc_half",
                     "vc_gauss",
@@ -180,6 +189,7 @@ impl Group {
                     "fl_grad",
                     "fl_patch",
                     "fl_densify",
+                    "fl_agree",
                     "fl_field",
                     "fl_trust",
                     "fl_pull",
@@ -193,6 +203,8 @@ impl Group {
                     "fl_synth",
                     "fl_link",
                     "fl_carry",
+                    "fl_chain",
+                    "fl_temporal",
                 ],
             ),
             Group::RangeMask => (
@@ -212,6 +224,34 @@ impl Group {
                     "st_copy", "st_clone", "st_seed", "st_push", "st_pull", "st_relax", "st_heal",
                 ],
             ),
+            Group::Denoise => (
+                include_str!("../../shaders/denoise.wgsl"),
+                &[
+                    "dn_hard",
+                    "dn_wiener",
+                    "dn_hard3",
+                    "dn_wiener3",
+                    "dn_single",
+                    "dn_hard4",
+                    "dn_wiener4",
+                    "dn_guided",
+                    "dn_stab",
+                    "dn_down",
+                    "dn_strength",
+                    "dn_resid",
+                    "dn_fuse",
+                    "dn_final",
+                    "dn_floor",
+                    "dn_activity",
+                    "dn_coefs",
+                    "dn_select",
+                    "dn_opaque",
+                    "dn_guide0",
+                    "dn_da3d",
+                    "dn_da3d_pick",
+                    "dn_refine",
+                ],
+            ),
         }
     }
 }
@@ -227,7 +267,10 @@ pub struct ComputePipelines {
     dummy_r32: wgpu::TextureView,
     dummy_scratch: wgpu::Buffer,
     dummy_data: wgpu::Buffer,
+    dummy_lut: wgpu::TextureView,
+    luts: Mutex<Vec<(Arc<Lut>, wgpu::TextureView)>>,
     pool: Mutex<Vec<Slot>>,
+    buffers: Mutex<Vec<(wgpu::Buffer, u64)>>,
     maps: Mutex<Vec<(u64, u64, Slot)>>,
     encodes: AtomicU64,
 }
@@ -274,6 +317,7 @@ impl ComputePipelines {
                 12,
                 buffer(wgpu::BufferBindingType::Storage { read_only: true }),
             ),
+            entry(13, texture(wgpu::TextureViewDimension::D3)),
         ]);
         let bgl = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("Compute BGL"),
@@ -332,8 +376,26 @@ impl ComputePipelines {
             dummy_r32: dummy(wgpu::TextureFormat::R32Float, written, flat),
             dummy_scratch: dummy_buffer(),
             dummy_data: dummy_buffer(),
+            dummy_lut: device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some("Compute Dummy LUT"),
+                    size: wgpu::Extent3d {
+                        width: 1,
+                        height: 1,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D3,
+                    format: IMAGE_FORMAT,
+                    usage: sampled,
+                    view_formats: &[],
+                })
+                .create_view(&Default::default()),
+            luts: Mutex::new(Vec::new()),
             groups: Default::default(),
             pool: Mutex::new(Vec::new()),
+            buffers: Mutex::new(Vec::new()),
             maps: Mutex::new(Vec::new()),
             encodes: AtomicU64::new(0),
             layout,
@@ -357,6 +419,54 @@ impl ComputePipelines {
         for group in Group::ALL {
             self.compiled(device, group);
         }
+    }
+
+    fn lut_view(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        lut: &Arc<Lut>,
+    ) -> wgpu::TextureView {
+        let mut luts = self.luts.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(index) = luts.iter().position(|(cached, _)| Arc::ptr_eq(cached, lut)) {
+            let used = luts.remove(index);
+            let view = used.1.clone();
+            luts.push(used);
+            return view;
+        }
+        let texels: Vec<f16> = lut
+            .data
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .flat_map(|&[r, g, b]| [r, g, b, 1.0].map(f16::from_f32))
+            .collect();
+        let view = device
+            .create_texture_with_data(
+                queue,
+                &wgpu::TextureDescriptor {
+                    label: Some("LUT 3D Texture"),
+                    size: wgpu::Extent3d {
+                        width: lut.size,
+                        height: lut.size,
+                        depth_or_array_layers: lut.size,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D3,
+                    format: IMAGE_FORMAT,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                    view_formats: &[],
+                },
+                wgpu::util::TextureDataOrder::MipMajor,
+                bytemuck::cast_slice(&texels),
+            )
+            .create_view(&Default::default());
+        if luts.len() >= LUT_TEXTURES {
+            luts.remove(0);
+        }
+        luts.push((Arc::clone(lut), view.clone()));
+        view
     }
 
     fn pipeline(&self, device: &wgpu::Device, group: Group, entry: &str) -> &wgpu::ComputePipeline {
@@ -385,7 +495,10 @@ impl ComputePipelines {
                             layout: Some(&self.layout),
                             module: &shader,
                             entry_point: Some(name),
-                            compilation_options: Default::default(),
+                            compilation_options: wgpu::PipelineCompilationOptions {
+                                zero_initialize_workgroup_memory: !matches!(group, Group::Denoise),
+                                ..Default::default()
+                            },
                             cache: None,
                         });
                     (name, pipeline)
@@ -469,6 +582,7 @@ pub struct Bind<'a> {
     pub layers: Option<&'a wgpu::TextureView>,
     pub scratch: Option<&'a wgpu::Buffer>,
     pub data: Option<&'a wgpu::Buffer>,
+    pub lut: Option<&'a wgpu::TextureView>,
     pub groups: Option<(u32, u32)>,
 }
 
@@ -480,6 +594,14 @@ pub struct ComputeEncoder<'a> {
     map_budget: u64,
     pub encoder: wgpu::CommandEncoder,
     free: Rc<RefCell<Vec<Slot>>>,
+    buffers: Vec<(wgpu::Buffer, u64)>,
+}
+
+pub fn lut_view(context: &GpuContext, lut: &Arc<Lut>) -> wgpu::TextureView {
+    context
+        .compute
+        .get_or_init(|| ComputePipelines::new(&context.device))
+        .lut_view(&context.device, &context.queue, lut)
 }
 
 pub fn encode<T>(
@@ -501,6 +623,7 @@ pub fn encode_submitted<T>(
     let invalid = device.push_error_scope(wgpu::ErrorFilter::Validation);
 
     let free = std::mem::take(&mut *pipelines.pool.lock().unwrap_or_else(|e| e.into_inner()));
+    let buffers = std::mem::take(&mut *pipelines.buffers.lock().unwrap_or_else(|e| e.into_inner()));
     let encode_index = pipelines.encodes.fetch_add(1, Ordering::Relaxed) + 1;
     let mut enc = ComputeEncoder {
         device,
@@ -512,9 +635,15 @@ pub fn encode_submitted<T>(
             label: Some("Compute Encoder"),
         }),
         free: Rc::new(RefCell::new(free)),
+        buffers,
     };
     let output = build(&mut enc);
-    let ComputeEncoder { encoder, free, .. } = enc;
+    let ComputeEncoder {
+        encoder,
+        free,
+        mut buffers,
+        ..
+    } = enc;
     let submission = context.queue.submit(Some(encoder.finish()));
 
     let invalid = pollster::block_on(invalid.pop());
@@ -545,6 +674,16 @@ pub fn encode_submitted<T>(
             kept += bytes;
         }
     }
+    drop(pool);
+    let mut pool = pipelines.buffers.lock().unwrap_or_else(|e| e.into_inner());
+    pool.append(&mut buffers);
+    pool.retain(|(_, last)| encode_index - last.min(&encode_index) < POOL_KEEP_ENCODES);
+    pool.sort_by_key(|(_, last)| std::cmp::Reverse(*last));
+    let mut kept = 0u64;
+    pool.retain(|(buffer, _)| {
+        kept += buffer.size();
+        kept <= keep
+    });
     drop(pool);
     Ok((output, submission))
 }
@@ -833,6 +972,10 @@ impl<'a> ComputeEncoder<'a> {
         self.allocate(label, size, layers.max(2), wgpu::TextureFormat::Rgba32Float)
     }
 
+    pub fn lut(&self, lut: &Arc<Lut>) -> wgpu::TextureView {
+        self.pipelines.lut_view(self.device, self.queue, lut)
+    }
+
     fn allocate(
         &self,
         label: &'static str,
@@ -975,6 +1118,30 @@ impl<'a> ComputeEncoder<'a> {
         }
     }
 
+    pub fn scratch(&mut self, label: &'static str, bytes: u64) -> wgpu::Buffer {
+        let reused = self
+            .buffers
+            .iter()
+            .enumerate()
+            .filter(|(_, (buffer, last))| *last != self.encode_index && buffer.size() >= bytes)
+            .min_by_key(|(_, (buffer, _))| buffer.size())
+            .map(|(index, _)| index);
+        let buffer = match reused {
+            Some(index) => self.buffers.swap_remove(index).0,
+            None => self.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size: bytes,
+                usage: wgpu::BufferUsages::STORAGE
+                    | wgpu::BufferUsages::COPY_DST
+                    | wgpu::BufferUsages::COPY_SRC,
+                mapped_at_creation: false,
+            }),
+        };
+        self.encoder.clear_buffer(&buffer, 0, Some(bytes));
+        self.buffers.push((buffer.clone(), self.encode_index));
+        buffer
+    }
+
     pub fn buffer(&self, label: &'static str, bytes: &[u8]) -> wgpu::Buffer {
         self.device
             .create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -1042,6 +1209,7 @@ impl<'a> ComputeEncoder<'a> {
                 binding: 12,
                 resource: bind.data.unwrap_or(&pipes.dummy_data).as_entire_binding(),
             },
+            view(13, bind.lut.unwrap_or(&pipes.dummy_lut)),
         ]);
         self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("Compute BG"),

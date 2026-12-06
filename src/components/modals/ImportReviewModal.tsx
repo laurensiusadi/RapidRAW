@@ -96,7 +96,7 @@ export default function ImportReviewModal() {
       setUI: state.setUI,
     })),
   );
-  useModalGate(isOpen);
+  useModalGate(isOpen, () => setUI({ isImportReviewOpen: false }));
   const [destination, setDestination] = useState<string | null>(null);
   const [dateFormat, setDateFormat] = useState<string | null>(loadFormat);
   const [lastFormat, setLastFormat] = useState<string>(dateFormat ?? DATE_FOLDER_FORMATS[0]);
@@ -323,7 +323,6 @@ export default function ImportReviewModal() {
       aria-modal="true"
       className="fixed inset-0 flex items-center justify-center z-50 bg-black/30 backdrop-blur-xs"
       onClick={close}
-      onKeyDown={(e) => e.key === 'Escape' && close()}
       role="dialog"
     >
       <div

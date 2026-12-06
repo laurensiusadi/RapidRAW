@@ -2,7 +2,13 @@ import { useEffect, useRef } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useShallow } from 'zustand/react/shallow';
 import { useSettingsStore } from '../store/useSettingsStore';
-import { useUIStore, reconcileWorkspace, workspaceSettingsKey, WORKSPACE_LAYOUT_VERSION } from '../store/useUIStore';
+import {
+  layoutSlot,
+  useUIStore,
+  reconcileWorkspace,
+  workspaceSettingsKey,
+  WORKSPACE_LAYOUT_VERSION,
+} from '../store/useUIStore';
 import { useLibraryStore } from '../store/useLibraryStore';
 import { useEditorStore } from '../store/useEditorStore';
 import { useProcessStore } from '../store/useProcessStore';
@@ -95,11 +101,17 @@ export const useAppInitialization = ({
       filmstripColumns: state.filmstripColumns,
       filmstripShowFileInfo: state.filmstripShowFileInfo,
       ...(state.workspaceMode === 'video'
-        ? { timelineHeight: state.timelineHeight, timelineCollapsed: state.timelineCollapsed }
+        ? {
+            timelineHeight: state.timelineHeight,
+            timelineCollapsed: state.timelineCollapsed,
+            viewerWidth: state.viewerWidth,
+            portraitSplit: state.portraitSplit,
+          }
         : {}),
     })),
   );
   const workspaceMode = useUIStore((state) => state.workspaceMode);
+  const videoLayout = useUIStore((state) => state.videoLayout);
 
   const {
     sortCriteria,
@@ -209,10 +221,14 @@ export const useAppInitialization = ({
         setUI({
           leftPanelWidth: reconciledWorkspace.leftPanelWidth,
           rightPanelWidth: reconciledWorkspace.rightPanelWidth,
+          videoLayout: settings?.videoLayout ?? 'landscape',
         });
         useUIStore.getState().loadWorkspaces({
           photo: reconciledWorkspace,
           video: settings?.videoWorkspace ? reconcileWorkspace(settings.videoWorkspace, false, 'video') : null,
+          videoPortrait: settings?.videoPortraitWorkspace
+            ? reconcileWorkspace(settings.videoPortraitWorkspace, false, 'video')
+            : null,
         });
 
         if (settings?.isWaveformVisible !== undefined) setEditor({ isWaveformVisible: settings.isWaveformVisible });
@@ -273,8 +289,8 @@ export const useAppInitialization = ({
           .then((launch: any) => {
             if (launch?.editSession) {
               useProcessStore.getState().setProcess({ externalEditSession: launch.editSession });
-            } else if (launch?.openWithFile) {
-              useProcessStore.getState().setProcess({ initialFileToOpen: launch.openWithFile });
+            } else if (launch?.openWithFiles) {
+              useProcessStore.getState().setProcess({ filesToOpen: launch.openWithFiles });
             }
           })
           .catch((e) => console.error('Failed to notify backend of readiness:', e));
@@ -311,18 +327,18 @@ export const useAppInitialization = ({
   useEffect(() => {
     if (isInitialMount.current || !appSettings) return;
 
-    const key = workspaceSettingsKey(workspaceMode);
+    const key = workspaceSettingsKey(layoutSlot(workspaceMode, videoLayout));
     const currentWorkspaceStr = JSON.stringify(appSettings[key] || {});
     const newWorkspaceStr = JSON.stringify(workspaceProps);
 
-    if (currentWorkspaceStr !== newWorkspaceStr) {
+    if (currentWorkspaceStr !== newWorkspaceStr || (appSettings.videoLayout ?? 'landscape') !== videoLayout) {
       const timeoutId = setTimeout(() => {
-        handleSettingsChange({ ...appSettings, [key]: workspaceProps });
+        handleSettingsChange({ ...appSettings, [key]: workspaceProps, videoLayout });
       }, 500);
 
       return () => clearTimeout(timeoutId);
     }
-  }, [workspaceProps, workspaceMode, appSettings, handleSettingsChange]);
+  }, [workspaceProps, workspaceMode, videoLayout, appSettings, handleSettingsChange]);
 
   useEffect(() => {
     if (isInitialMount.current || !appSettings) return;

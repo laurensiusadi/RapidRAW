@@ -1,14 +1,11 @@
 import { useEffect, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { useTranslation } from 'react-i18next';
 import ColorField from '../../ui/ColorField';
 import {
   AlignCenter,
   AlignLeft,
   AlignRight,
-  ArrowDown,
-  ArrowLeft,
-  ArrowRight,
-  ArrowUp,
   Bold,
   FlipHorizontal2,
   FlipVertical2,
@@ -43,6 +40,7 @@ import {
   FitMode,
   FrameRate,
   Interpolation,
+  MediaRef,
   Motion,
   SolidItem,
   Ticks,
@@ -62,6 +60,7 @@ import { attachOf } from '../../../utils/video/maskTracking';
 import { PinFitControl } from '../TrackControls';
 import { setTransitionKind } from '../../../store/videoEffects';
 import { useUIStore } from '../../../store/useUIStore';
+import { isCameraLut, useLutStore } from '../../../store/useLutStore';
 import { copyLook, hasCopiedLook, pasteCopiedLookToItem, resetLook } from '../../../store/videoEditing';
 import {
   DEFAULT_TRANSITION_SECONDS,
@@ -86,11 +85,13 @@ import {
 } from '../../../utils/video/edit';
 import {
   BLEND_MODES,
+  DirectionOption,
   EffectKind,
   MOTIONS,
   TEXT_MOTIONS,
   TRANSITIONS,
-  isDirectional,
+  motionDirections,
+  transitionDirections,
 } from '../../../utils/video/effectRegistry';
 import {
   DEFAULT_SOLID_COLOR,
@@ -128,12 +129,6 @@ import {
 type Transformable = ClipItem | TitleItem | SolidItem;
 type AnimatedTransformKey = 'x' | 'y' | 'scale' | 'rotation' | 'opacity' | 'radius';
 
-const DIRECTIONS: Array<{ id: Direction; icon: LucideIcon }> = [
-  { id: 'left', icon: ArrowLeft },
-  { id: 'right', icon: ArrowRight },
-  { id: 'up', icon: ArrowUp },
-  { id: 'down', icon: ArrowDown },
-];
 const ALIGNMENTS: Array<{ id: TitleAlign; icon: LucideIcon }> = [
   { id: 'left', icon: AlignLeft },
   { id: 'center', icon: AlignCenter },
@@ -611,6 +606,7 @@ function EffectFields<K extends EffectKind>({
   label,
   kinds,
   kind,
+  directions,
   direction,
   duration,
   limit,
@@ -622,6 +618,7 @@ function EffectFields<K extends EffectKind>({
   label: string;
   kinds: Array<K>;
   kind: K | null;
+  directions: Array<DirectionOption> | null;
   direction?: Direction;
   duration: Ticks;
   limit: Ticks;
@@ -649,13 +646,17 @@ function EffectFields<K extends EffectKind>({
       <FieldRow label={label}>{picker}</FieldRow>
       {kind && available && (
         <>
-          {isDirectional(kind) && (
+          {directions && (
             <FieldRow label={t('video.inspector.direction')}>
               <SegmentedControl<Direction>
                 className="w-full max-w-44"
                 iconOnly
-                options={DIRECTIONS.map(({ id, icon }) => ({ id, icon, label: t(`video.inspector.directions.${id}`) }))}
-                value={direction ?? 'left'}
+                options={directions.map(({ id, icon, label }) => ({
+                  id,
+                  icon,
+                  label: t(`video.inspector.directions.${label}`),
+                }))}
+                value={direction ?? directions[0].id}
                 onChange={onDirection}
               />
             </FieldRow>
@@ -686,12 +687,14 @@ function AnimationEdge({
   const fadeKey = edge === 'in' ? 'fadeIn' : 'fadeOut';
   const motion = item[edge === 'in' ? 'animIn' : 'animOut'];
   const setMotion = (next: Motion | null) => editProject((project) => setAnimation(project, item.id, edge, next));
+  const kind = item[fadeKey] > 0 ? (motion?.kind ?? 'fade') : null;
 
   return (
     <EffectFields
       label={edge === 'in' ? t('video.inspector.animIn') : t('video.inspector.animOut')}
       kinds={item.type === 'title' ? [...MOTIONS, ...TEXT_MOTIONS] : MOTIONS}
-      kind={item[fadeKey] > 0 ? (motion?.kind ?? 'fade') : null}
+      kind={kind}
+      directions={kind && motionDirections(kind)}
       direction={motion?.direction}
       duration={item[fadeKey]}
       limit={halfDuration(item.duration, fps)}
@@ -700,7 +703,7 @@ function AnimationEdge({
         setMotion(
           kind && {
             kind,
-            ...(isDirectional(kind) ? { direction: motion?.direction ?? (edge === 'in' ? 'right' : 'left') } : {}),
+            ...(motionDirections(kind) ? { direction: motion?.direction ?? (edge === 'in' ? 'right' : 'left') } : {}),
           },
         )
       }
@@ -777,6 +780,7 @@ export function TransitionSection({ item, previous, fps }: { item: ClipItem; pre
         label={t('video.inspector.type')}
         kinds={TRANSITIONS}
         kind={transition?.kind ?? null}
+        directions={transition && transitionDirections(transition.kind)}
         direction={transition?.direction}
         duration={transition?.duration ?? 0}
         limit={transitionLimit(previous, item, fps)}
@@ -793,27 +797,74 @@ export function TransitionSection({ item, previous, fps }: { item: ClipItem; pre
   );
 }
 
+const hasCameraLog = (media: MediaRef | null): media is MediaRef => media?.kind === 'video' && !media.timelapse;
+
+const isCameraLog = (value: string): value is CameraLog => (CAMERA_LOGS as ReadonlyArray<string>).includes(value);
+
+function CameraLogDropdown({ media, className }: { media: Array<MediaRef>; className: string }) {
+  const { t } = useTranslation();
+  const detected = useVideoStore(useShallow((state) => media.map((ref) => state.media[ref.path]?.detectedLog)));
+  const luts = useLutStore((state) => state.entries);
+  useEffect(() => {
+    void useLutStore.getState().refresh();
+  }, []);
+  const label = (log: CameraLog) => t(`video.inspector.cameraLogs.${log}`);
+  const cameraLuts = luts.filter(isCameraLut);
+  const values = new Set(
+    media.map((ref) => (cameraLuts.some((entry) => entry.path === ref.lut) ? ref.lut : null) ?? ref.log ?? ''),
+  );
+  const sharedDetected = new Set(detected).size === 1 ? detected[0] : undefined;
+  return (
+    <Dropdown<string>
+      className={className}
+      options={[
+        { value: '', label: t('video.inspector.cameraLogs.none') },
+        ...(sharedDetected
+          ? [{ value: sharedDetected, label: t('video.inspector.cameraLogDetected', { name: label(sharedDetected) }) }]
+          : []),
+        ...CAMERA_LOGS.filter((log) => log !== sharedDetected).map((log) => ({ value: log, label: label(log) })),
+        ...cameraLuts.map((entry) => ({ value: entry.path, label: entry.name })),
+      ]}
+      value={values.size === 1 ? [...values][0] : null}
+      placeholder={t('video.inspector.mixed')}
+      onChange={(value) => {
+        const patch = isCameraLog(value)
+          ? { log: value, lut: null }
+          : value
+            ? { lut: value }
+            : { log: null, lut: null };
+        editProject((current) => media.reduce((next, ref) => patchMedia(next, ref.id, patch), current));
+      }}
+    />
+  );
+}
+
 function CameraLogField({ item, project }: { item: ClipItem; project: VideoProject }) {
   const { t } = useTranslation();
   const media = mediaOf(project, item.media);
-  const detected = useVideoStore((state) => (media ? state.media[media.path]?.detectedLog : undefined));
-  if (media?.kind !== 'video' || media.timelapse) return null;
-  const label = (log: CameraLog) => t(`video.inspector.cameraLogs.${log}`);
+  if (!hasCameraLog(media)) return null;
   return (
     <FieldRow label={t('video.inspector.cameraLog')}>
-      <Dropdown<CameraLog | ''>
-        className="w-full max-w-44"
-        options={[
-          { value: '', label: t('video.inspector.cameraLogs.none') },
-          ...CAMERA_LOGS.map((log) => ({
-            value: log,
-            label: log === detected ? t('video.inspector.cameraLogDetected', { name: label(log) }) : label(log),
-          })),
-        ]}
-        value={media.log ?? ''}
-        onChange={(log) => editProject((current) => patchMedia(current, media.id, { log: log || null }))}
-      />
+      <CameraLogDropdown media={[media]} className="w-full max-w-44" />
     </FieldRow>
+  );
+}
+
+export function CameraLogSection({ project, selection }: { project: VideoProject; selection: Array<string> }) {
+  const { t } = useTranslation();
+  const media = [
+    ...new Set(
+      selection.flatMap((id) => {
+        const item = locateItem(project, id)?.item;
+        return item?.type === 'clip' ? [mediaOf(project, item.media)] : [];
+      }),
+    ),
+  ].filter(hasCameraLog);
+  if (media.length === 0) return null;
+  return (
+    <InspectorSection id="cameraLog" title={t('video.inspector.cameraLog')}>
+      <CameraLogDropdown media={media} className="w-full" />
+    </InspectorSection>
   );
 }
 
