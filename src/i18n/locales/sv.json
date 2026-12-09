@@ -1379,6 +1379,9 @@
       "loading": "Läser in mappar…",
       "noFoldersFound": "Inga mappar hittades.",
       "openFolderInstruction": "Öppna en mapp för att se dess struktur.",
+      "previews": {
+        "showPreviews": "Visa förhandsvisningar av foton"
+      },
       "searchPlaceholder": "Sök mappar…",
       "sections": {
         "albums": "Album",

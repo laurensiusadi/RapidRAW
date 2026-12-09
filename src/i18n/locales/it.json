@@ -1431,6 +1431,9 @@
       "loading": "Caricamento cartelle...",
       "noFoldersFound": "Nessuna cartella trovata.",
       "openFolderInstruction": "Apri una cartella per vederne la struttura.",
+      "previews": {
+        "showPreviews": "Mostra anteprime foto"
+      },
       "searchPlaceholder": "Cerca cartelle...",
       "sections": {
         "albums": "Album",

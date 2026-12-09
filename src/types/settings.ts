@@ -182,6 +182,7 @@ export interface AppSettings {
   language?: string;
   fontFamily?: string;
   folderTreeSort?: FolderTreeSort;
+  folderPreviewMode?: FolderPreviewMode;
   taggingShortcuts?: string[];
   libraryDisplayMode?: LibraryDisplayMode;
   grouping?: GroupingMode;
@@ -202,6 +203,11 @@ export interface AppSettings {
 export enum LibraryViewMode {
   Flat = 'flat',
   Recursive = 'recursive',
+}
+
+export enum FolderPreviewMode {
+  Banner = 'banner',
+  List = 'list',
 }
 
 export enum LibraryDisplayMode {

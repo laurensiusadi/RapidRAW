@@ -1431,6 +1431,9 @@
       "loading": "Carregando pastas...",
       "noFoldersFound": "Nenhuma pasta encontrada.",
       "openFolderInstruction": "Abra uma pasta para ver sua estrutura.",
+      "previews": {
+        "showPreviews": "Mostrar pré-visualizações de fotos"
+      },
       "searchPlaceholder": "Pesquisar pastas...",
       "sections": {
         "albums": "Álbuns",

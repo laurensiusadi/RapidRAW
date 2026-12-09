@@ -1379,6 +1379,9 @@
       "loading": "フォルダを読み込み中...",
       "noFoldersFound": "フォルダが見つかりません。",
       "openFolderInstruction": "フォルダを開くと、その構造が表示されます。",
+      "previews": {
+        "showPreviews": "写真のプレビューを表示"
+      },
       "searchPlaceholder": "フォルダを検索...",
       "sections": {
         "albums": "アルバム",

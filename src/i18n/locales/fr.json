@@ -1431,6 +1431,9 @@
       "loading": "Chargement des dossiers...",
       "noFoldersFound": "Aucun dossier trouvé.",
       "openFolderInstruction": "Ouvrez un dossier pour voir sa structure.",
+      "previews": {
+        "showPreviews": "Afficher les aperçus photo"
+      },
       "searchPlaceholder": "Rechercher des dossiers...",
       "sections": {
         "albums": "Albums",

@@ -1431,6 +1431,9 @@
       "loading": "S'estan carregant les carpetes...",
       "noFoldersFound": "No s'han trobat carpetes.",
       "openFolderInstruction": "Obriu una carpeta per veure la seva estructura.",
+      "previews": {
+        "showPreviews": "Mostra previsualitzacions de fotos"
+      },
       "searchPlaceholder": "Cercar carpetes...",
       "sections": {
         "albums": "Àlbums",

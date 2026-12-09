@@ -1483,6 +1483,9 @@
       "loading": "Загрузка папок...",
       "noFoldersFound": "Папки не найдены.",
       "openFolderInstruction": "Откройте папку, чтобы просмотреть ее структуру.",
+      "previews": {
+        "showPreviews": "Показать превью фото"
+      },
       "searchPlaceholder": "Поиск папок...",
       "sections": {
         "albums": "Альбомы",

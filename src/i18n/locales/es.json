@@ -1431,6 +1431,9 @@
       "loading": "Cargando carpetas...",
       "noFoldersFound": "No se encontraron carpetas.",
       "openFolderInstruction": "Abre una carpeta para ver su estructura.",
+      "previews": {
+        "showPreviews": "Mostrar vistas previas de fotos"
+      },
       "searchPlaceholder": "Buscar carpetas...",
       "sections": {
         "albums": "Álbumes",

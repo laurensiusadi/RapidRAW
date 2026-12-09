@@ -739,6 +739,8 @@ pub fn run() {
             library::folders::get_folder_tree,
             library::folders::get_folder_children,
             library::folders::get_pinned_folder_trees,
+            library::folder_previews::get_folder_previews,
+            library::folder_previews::get_folder_preview_thumbnail,
             library::thumbnails::update_thumbnail_queue,
             library::folders::create_folder,
             library::folders::delete_folder,

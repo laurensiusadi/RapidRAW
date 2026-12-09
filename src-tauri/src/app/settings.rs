@@ -822,6 +822,8 @@ pub struct AppSettings {
     pub language: Option<String>,
     #[serde(default)]
     pub folder_tree_sort: Option<FolderTreeSort>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_preview_mode: Option<String>,
     #[serde(default)]
     pub library_display_mode: Option<String>,
     #[serde(default)]
@@ -1032,6 +1034,7 @@ impl Default for AppSettings {
             exif_overlay: Some("off".to_string()),
             language: Some("en".to_string()),
             folder_tree_sort: Some(FolderTreeSort::default()),
+            folder_preview_mode: None,
             library_display_mode: Some("grid".to_string()),
             grouping: Some("off".to_string()),
             require_matching_exif: Some(false),
