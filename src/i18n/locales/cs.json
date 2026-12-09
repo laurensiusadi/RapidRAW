@@ -1483,6 +1483,9 @@
       "loading": "Načítání složek...",
       "noFoldersFound": "Nebyly nalezeny žádné složky.",
       "openFolderInstruction": "Otevřete složku a zobrazte její strukturu.",
+      "previews": {
+        "showPreviews": "Zobrazit náhledy fotek"
+      },
       "searchPlaceholder": "Prohledat složky...",
       "sections": {
         "albums": "Alba",

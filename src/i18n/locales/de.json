@@ -1379,6 +1379,9 @@
       "loading": "Ordner werden geladen...",
       "noFoldersFound": "Keine Ordner gefunden.",
       "openFolderInstruction": "Einen Ordner öffnen, um die Struktur zu sehen.",
+      "previews": {
+        "showPreviews": "Fotovorschauen anzeigen"
+      },
       "searchPlaceholder": "Ordner durchsuchen...",
       "sections": {
         "albums": "Alben",

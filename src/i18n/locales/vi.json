@@ -1379,6 +1379,9 @@
       "loading": "Đang tải thư mục...",
       "noFoldersFound": "Không tìm thấy thư mục nào.",
       "openFolderInstruction": "Mở một thư mục để xem cấu trúc.",
+      "previews": {
+        "showPreviews": "Hiển thị ảnh xem trước"
+      },
       "searchPlaceholder": "Tìm thư mục...",
       "sections": {
         "albums": "Album",

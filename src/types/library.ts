@@ -240,6 +240,7 @@ export interface FolderNode {
   name: string;
   path: string;
   imageCount?: number;
+  hasImages?: boolean;
   hasSubdirs?: boolean;
   modified?: number;
   created?: number;

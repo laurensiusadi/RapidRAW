@@ -1483,6 +1483,9 @@
       "loading": "Įkeliami aplankai...",
       "noFoldersFound": "Aplankų nerasta.",
       "openFolderInstruction": "Atidarykite aplanką, norėdami pamatyti jo struktūrą.",
+      "previews": {
+        "showPreviews": "Rodyti nuotraukų peržiūras"
+      },
       "searchPlaceholder": "Ieškoti aplankų...",
       "sections": {
         "albums": "Albumai",

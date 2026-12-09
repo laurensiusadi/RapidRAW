@@ -1379,6 +1379,9 @@
       "loading": "載入資料夾中...",
       "noFoldersFound": "未找到資料夾。",
       "openFolderInstruction": "開啟一個資料夾以檢視其結構。",
+      "previews": {
+        "showPreviews": "顯示照片預覽"
+      },
       "searchPlaceholder": "搜尋資料夾...",
       "sections": {
         "albums": "相簿",

@@ -18,9 +18,20 @@ pub struct FolderNode {
     pub children: Vec<FolderNode>,
     pub is_dir: bool,
     pub image_count: usize,
+    /// True when the folder itself (not a subfolder) holds a supported image.
+    pub has_images: bool,
     pub has_subdirs: bool,
     pub modified: u64,
     pub created: u64,
+}
+
+fn has_direct_images(path: &Path) -> bool {
+    std::fs::read_dir(path).is_ok_and(|entries| {
+        entries.filter_map(Result::ok).any(|entry| {
+            entry.file_type().is_ok_and(|t| t.is_file())
+                && crate::decode::formats::is_supported_image_file(entry.file_name())
+        })
+    })
 }
 
 fn has_subdirs(path: &Path) -> bool {
@@ -44,17 +55,18 @@ fn scan_dir_lazy(
     expanded_folders: &HashSet<&str>,
     show_image_counts: bool,
     prefetch_one_level: bool,
-) -> Result<(Vec<FolderNode>, usize), std::io::Error> {
+) -> Result<(Vec<FolderNode>, usize, bool), std::io::Error> {
     let entries = match std::fs::read_dir(path) {
         Ok(entries) => entries,
         Err(e) => {
             log::warn!("Could not scan directory '{}': {}", path.display(), e);
-            return Ok((Vec::new(), 0));
+            return Ok((Vec::new(), 0, false));
         }
     };
 
     let mut subdirs = Vec::new();
     let mut current_dir_image_count = 0;
+    let mut current_dir_has_images = false;
 
     for entry in entries.filter_map(Result::ok) {
         let Ok(file_type) = entry.file_type() else {
@@ -67,11 +79,12 @@ fn scan_dir_lazy(
 
         if file_type.is_dir() {
             subdirs.push(entry);
-        } else if show_image_counts
-            && file_type.is_file()
-            && crate::decode::formats::is_supported_image_file(&file_name)
+        } else if file_type.is_file() && crate::decode::formats::is_supported_image_file(&file_name)
         {
-            current_dir_image_count += 1;
+            current_dir_has_images = true;
+            if show_image_counts {
+                current_dir_image_count += 1;
+            }
         }
     }
 
@@ -94,7 +107,7 @@ fn scan_dir_lazy(
             let should_scan = is_expanded || prefetch_one_level;
             let next_prefetch = is_expanded;
 
-            let (grand_children, sub_dir_own_images) = if should_scan {
+            let (grand_children, sub_dir_own_images, sub_dir_has_images) = if should_scan {
                 match scan_dir_lazy(
                     &current_path,
                     expanded_folders,
@@ -117,7 +130,7 @@ fn scan_dir_lazy(
                 } else {
                     0
                 };
-                (Vec::new(), count)
+                (Vec::new(), count, has_direct_images(&current_path))
             };
 
             let has_any_subdirs = if should_scan {
@@ -134,6 +147,7 @@ fn scan_dir_lazy(
                 children: grand_children,
                 is_dir: true,
                 image_count: sub_dir_own_images + grand_children_sum,
+                has_images: sub_dir_has_images,
                 has_subdirs: has_any_subdirs,
                 modified: to_secs(mod_time),
                 created: to_secs(cre_time),
@@ -143,7 +157,11 @@ fn scan_dir_lazy(
 
     children_folders.sort_by_key(|a| a.name.to_lowercase());
 
-    Ok((children_folders, current_dir_image_count))
+    Ok((
+        children_folders,
+        current_dir_image_count,
+        current_dir_has_images,
+    ))
 }
 
 fn get_folder_tree_sync(
@@ -176,8 +194,9 @@ fn get_folder_tree_sync(
 
     let expanded_set: HashSet<&str> = expanded_folders.iter().map(|s| s.as_str()).collect();
 
-    let (children, own_count) = scan_dir_lazy(root_path, &expanded_set, show_image_counts, true)
-        .map_err(|e| e.to_string())?;
+    let (children, own_count, own_has_images) =
+        scan_dir_lazy(root_path, &expanded_set, show_image_counts, true)
+            .map_err(|e| e.to_string())?;
 
     let children_sum: usize = children.iter().map(|c| c.image_count).sum();
     let has_subdirs = children.iter().any(|c| c.is_dir);
@@ -200,6 +219,7 @@ fn get_folder_tree_sync(
         children,
         is_dir: true,
         image_count: own_count + children_sum,
+        has_images: own_has_images,
         has_subdirs,
         modified,
         created,
@@ -217,7 +237,7 @@ pub async fn get_folder_children(
             return Err(format!("Directory does not exist: {}", path));
         }
         let empty_set = HashSet::new();
-        let (children, _) = scan_dir_lazy(root_path, &empty_set, show_image_counts, false)
+        let (children, _, _) = scan_dir_lazy(root_path, &empty_set, show_image_counts, false)
             .map_err(|e| e.to_string())?;
 
         Ok(children)

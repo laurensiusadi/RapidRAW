@@ -1382,6 +1382,9 @@
       "loading": "Loading folders...",
       "noFoldersFound": "No folders found.",
       "openFolderInstruction": "Open a folder to see its structure.",
+      "previews": {
+        "showPreviews": "Show photo previews"
+      },
       "searchPlaceholder": "Search folders...",
       "sections": {
         "albums": "Albums",

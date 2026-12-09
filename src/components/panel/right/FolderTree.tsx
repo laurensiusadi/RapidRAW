@@ -25,6 +25,7 @@ import {
   RefreshCw,
   Menu,
   Clapperboard,
+  Images,
 } from 'lucide-react';
 import clsx from 'clsx';
 import { motion, AnimatePresence, LayoutGroup } from 'framer-motion';
@@ -43,7 +44,9 @@ import { useSettingsStore } from '../../../store/useSettingsStore';
 import { useUIStore } from '../../../store/useUIStore';
 import { AlbumItem, AlbumGroup, Album, SortDirection, type FolderNode } from '../../../types/library';
 import { Invokes } from '../../../types/invokes';
-import { FolderTreeSort } from '../../../types/settings';
+import { FolderPreviewMode, FolderTreeSort } from '../../../types/settings';
+import { clearFolderPreviews, useFolderPreview } from '../../../store/folderPreviews';
+import { FolderBanner, FolderPeek } from './FolderPreview';
 import { useLibraryActions } from '../../../hooks/useLibraryActions';
 import { useShortcut } from '../../../hooks/useShortcuts';
 import { useContextMenu } from '../../../context/ContextMenuContext';
@@ -90,6 +93,7 @@ interface TreeNodeProps {
   isInstantTransition: boolean;
   folderIcons: Record<string, string>;
   isLayoutDragging: boolean;
+  previewMode: FolderPreviewMode;
 }
 
 interface VisibleProps {
@@ -199,12 +203,17 @@ function FolderOptionsMenu({
   onChange,
   onAddFolder,
   onRefresh,
+  previewMode,
+  onPreviewModeChange,
 }: {
   sort: FolderTreeSort;
   onChange: (s: FolderTreeSort) => void;
   onAddFolder: () => void;
   onRefresh: () => void;
+  previewMode: FolderPreviewMode;
+  onPreviewModeChange: (mode: FolderPreviewMode) => void;
 }) {
+  const showPreviews = previewMode === FolderPreviewMode.Banner;
   const [isOpen, setIsOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const { t } = useTranslation();
@@ -305,6 +314,22 @@ function FolderOptionsMenu({
               <button
                 className="w-full text-left px-3 py-2 text-sm rounded-md flex items-center gap-3 justify-between transition-colors duration-150 text-text-primary hover:bg-menu-hover"
                 onClick={() => {
+                  onPreviewModeChange(showPreviews ? FolderPreviewMode.List : FolderPreviewMode.Banner);
+                  setIsOpen(false);
+                }}
+                role="menuitemcheckbox"
+                aria-checked={showPreviews}
+              >
+                <div className="flex items-center gap-3">
+                  <Images size={16} />
+                  <span>{t('library.folders.previews.showPreviews')}</span>
+                </div>
+                {showPreviews && <Check size={16} className="text-text-primary" />}
+              </button>
+              <div className="h-px bg-text-secondary/20 my-1 mx-2" />
+              <button
+                className="w-full text-left px-3 py-2 text-sm rounded-md flex items-center gap-3 justify-between transition-colors duration-150 text-text-primary hover:bg-menu-hover"
+                onClick={() => {
                   onAddFolder();
                   setIsOpen(false);
                 }}
@@ -388,6 +413,14 @@ const rowClassName = (isSelected: boolean, isDropTarget: boolean) =>
     'hover:bg-card-active': !isSelected && !isDropTarget,
     'bg-accent/20': isDropTarget,
   });
+
+const bannerClassName = (isSelected: boolean, isDropTarget: boolean) =>
+  clsx('my-0.5 rounded-md cursor-pointer transition-[filter,opacity] hover:brightness-110', {
+    'outline-2 -outline-offset-2 outline-accent': isSelected || isDropTarget,
+    'opacity-70': isDropTarget,
+  });
+
+const PEEK_DELAY_MS = 250;
 
 function RowIcon({ icon: Icon, iconKey }: { icon: React.ElementType; iconKey: string }) {
   return (
@@ -613,11 +646,32 @@ const TreeNode = memo(function TreeNode({
   isInstantTransition,
   folderIcons,
   isLayoutDragging,
+  previewMode,
 }: TreeNodeProps) {
   const hasChildren = node.hasSubdirs || (node.children && node.children.length > 0);
   const isOpen = isExpanded && hasChildren;
   const isSelected = node.path === selectedPath;
   const isPinned = pinnedFolders.includes(node.path);
+  const isBannerMode = previewMode === FolderPreviewMode.Banner;
+  const preview = useFolderPreview(node.path, isBannerMode);
+  // The scan says whether the folder holds photos, so the row's height is final at first paint.
+  const showBanner = isBannerMode && (preview ? preview.picks.length > 0 : node.hasImages !== false);
+  const shownCount = showImageCounts && !!node.imageCount ? node.imageCount : undefined;
+  const [peekAnchor, setPeekAnchor] = useState<DOMRect | null>(null);
+  const peekTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => clearTimeout(peekTimer.current ?? undefined), []);
+
+  const handleMouseEnter = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isBannerMode || isLayoutDragging) return;
+    const target = e.currentTarget;
+    peekTimer.current = setTimeout(() => setPeekAnchor(target.getBoundingClientRect()), PEEK_DELAY_MS);
+  };
+
+  const handleMouseLeave = () => {
+    clearTimeout(peekTimer.current ?? undefined);
+    setPeekAnchor(null);
+  };
 
   const { setNodeRef, isOver, active } = useDroppable({
     id: `folder-${sectionId}-${node.path}`,
@@ -634,6 +688,8 @@ const TreeNode = memo(function TreeNode({
       onToggle(node.path);
     }
   };
+
+  const handleContextMenu = (e: React.MouseEvent) => onContextMenu(e, node.path, isPinned);
 
   const handleNameClick = () => {
     onFolderSelect(node.path);
@@ -678,42 +734,68 @@ const TreeNode = memo(function TreeNode({
 
   return (
     <Text as="div" color={TextColors.primary} weight={TextWeights.medium}>
-      <div
-        ref={setNodeRef}
-        className={rowClassName(isSelected, isDropTarget)}
-        onClick={handleNameClick}
-        onContextMenu={(e: any) => onContextMenu(e, node.path, isPinned)}
-      >
+      {showBanner ? (
         <div
-          className={clsx(
-            'relative w-5 h-5 flex items-center justify-center p-0.5 rounded-sm text-text-secondary transition-colors shrink-0',
-            {
-              'hover:bg-surface-hover': !isSelected && hasChildren && !isDropTarget,
-            },
-          )}
-          onClick={handleFolderIconClick}
+          ref={setNodeRef}
+          className={bannerClassName(isSelected, isDropTarget)}
+          onClick={handleNameClick}
+          onDoubleClick={handleNameDoubleClick}
+          onContextMenu={handleContextMenu}
         >
-          <RowIcon icon={ResolvedIcon} iconKey={iconKey} />
+          <FolderBanner
+            preview={preview}
+            name={node.name}
+            count={shownCount}
+            trailing={
+              hasChildren ? (
+                <div className="p-0.5 rounded-sm text-white/85 hover:bg-white/20" onClick={handleFolderIconClick}>
+                  {isOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                </div>
+              ) : undefined
+            }
+          />
         </div>
-
-        <span onDoubleClick={handleNameDoubleClick} className="min-w-0 flex-1 select-none">
-          <span className="block truncate">{node.name}</span>
-        </span>
-
-        {showImageCounts && !!node.imageCount && <CountLabel>{node.imageCount}</CountLabel>}
-
-        {hasChildren && (
-          <Text
-            as="div"
-            color={TextColors.secondary}
-            className="p-0.5 rounded-sm hover:bg-surface/50"
+      ) : (
+        <div
+          ref={setNodeRef}
+          className={rowClassName(isSelected, isDropTarget)}
+          onClick={handleNameClick}
+          onContextMenu={handleContextMenu}
+          onMouseEnter={handleMouseEnter}
+          onMouseLeave={handleMouseLeave}
+        >
+          <div
+            className={clsx(
+              'relative w-5 h-5 flex items-center justify-center p-0.5 rounded-sm text-text-secondary transition-colors shrink-0',
+              {
+                'hover:bg-surface-hover': !isSelected && hasChildren && !isDropTarget,
+              },
+            )}
             onClick={handleFolderIconClick}
           >
-            {isOpen ? <ChevronUp size={16} className="shrink-0" /> : <ChevronDown size={16} className="shrink-0" />}
-          </Text>
-        )}
-        {!hasChildren && <div className="w-5 h-5 shrink-0" aria-hidden="true" />}
-      </div>
+            <RowIcon icon={ResolvedIcon} iconKey={iconKey} />
+          </div>
+
+          <span onDoubleClick={handleNameDoubleClick} className="min-w-0 flex-1 select-none">
+            <span className="block truncate">{node.name}</span>
+          </span>
+
+          {showImageCounts && !!node.imageCount && <CountLabel>{node.imageCount}</CountLabel>}
+
+          {hasChildren && (
+            <Text
+              as="div"
+              color={TextColors.secondary}
+              className="p-0.5 rounded-sm hover:bg-surface/50"
+              onClick={handleFolderIconClick}
+            >
+              {isOpen ? <ChevronUp size={16} className="shrink-0" /> : <ChevronDown size={16} className="shrink-0" />}
+            </Text>
+          )}
+          {!hasChildren && <div className="w-5 h-5 shrink-0" aria-hidden="true" />}
+        </div>
+      )}
+      {peekAnchor && !active && <FolderPeek path={node.path} name={node.name} count={shownCount} anchor={peekAnchor} />}
 
       <AnimatePresence initial={false}>
         {isOpen && node.children && node.children.length > 0 && (
@@ -751,6 +833,7 @@ const TreeNode = memo(function TreeNode({
                       isInstantTransition={isInstantTransition}
                       folderIcons={folderIcons}
                       isLayoutDragging={isLayoutDragging}
+                      previewMode={previewMode}
                     />
                   </motion.div>
                 ))}
@@ -822,6 +905,7 @@ function FolderTree({
   const showImageCounts = appSettings?.enableFolderImageCounts ?? false;
   const folderIcons = appSettings?.folderIcons || NO_FOLDER_ICONS;
   const folderTreeSort: FolderTreeSort = appSettings?.folderTreeSort || DEFAULT_FOLDER_TREE_SORT;
+  const folderPreviewMode = appSettings?.folderPreviewMode ?? FolderPreviewMode.Banner;
 
   const { refreshAllFolderTrees } = useLibraryActions();
 
@@ -1015,7 +1099,14 @@ function FolderTree({
               if (appSettings) handleSettingsChange({ ...appSettings, folderTreeSort: newSort });
             }}
             onAddFolder={onOpenFolder}
-            onRefresh={refreshAllFolderTrees}
+            onRefresh={() => {
+              clearFolderPreviews();
+              refreshAllFolderTrees();
+            }}
+            previewMode={folderPreviewMode}
+            onPreviewModeChange={(mode) => {
+              if (appSettings) handleSettingsChange({ ...appSettings, folderPreviewMode: mode });
+            }}
           />
         </div>
 
@@ -1073,6 +1164,7 @@ function FolderTree({
                                 isInstantTransition={isInstantTransition}
                                 folderIcons={folderIcons}
                                 isLayoutDragging={isLayoutDragging}
+                                previewMode={folderPreviewMode}
                               />
                             </motion.div>
                           ))}
@@ -1277,6 +1369,7 @@ function FolderTree({
                                 isInstantTransition={isInstantTransition}
                                 folderIcons={folderIcons}
                                 isLayoutDragging={isLayoutDragging}
+                                previewMode={folderPreviewMode}
                               />
                             </motion.div>
                           ))}

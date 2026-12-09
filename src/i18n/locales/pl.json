@@ -1483,6 +1483,9 @@
       "loading": "Wczytywanie folderów...",
       "noFoldersFound": "Nie znaleziono folderów.",
       "openFolderInstruction": "Otwórz folder, aby zobaczyć jego strukturę.",
+      "previews": {
+        "showPreviews": "Pokaż podglądy zdjęć"
+      },
       "searchPlaceholder": "Szukaj folderów...",
       "sections": {
         "albums": "Albumy",

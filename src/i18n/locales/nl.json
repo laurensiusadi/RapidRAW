@@ -1379,6 +1379,9 @@
       "loading": "Mappen laden...",
       "noFoldersFound": "Geen mappen gevonden.",
       "openFolderInstruction": "Open een map om de structuur te zien.",
+      "previews": {
+        "showPreviews": "Fotovoorbeelden tonen"
+      },
       "searchPlaceholder": "Mappen zoeken...",
       "sections": {
         "albums": "Albums",

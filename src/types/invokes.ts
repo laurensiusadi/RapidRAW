@@ -48,6 +48,8 @@ export enum Invokes {
   GetAiJobsStatus = 'get_ai_jobs_status',
   GetFolderTree = 'get_folder_tree',
   GetFolderChildren = 'get_folder_children',
+  GetFolderPreviews = 'get_folder_previews',
+  GetFolderPreviewThumbnail = 'get_folder_preview_thumbnail',
   GetLogFilePath = 'get_log_file_path',
   GetOrCreateInternalLibraryRoot = 'get_or_create_internal_library_root',
   GetPendingAiPaths = 'get_pending_ai_paths',
