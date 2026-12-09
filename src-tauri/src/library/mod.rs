@@ -1,5 +1,7 @@
 pub mod albums;
 pub mod culling;
+#[cfg(target_os = "macos")]
+mod fast_thumbnail;
 pub mod file_ops;
 pub mod folder_previews;
 pub mod folders;

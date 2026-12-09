@@ -290,6 +290,8 @@ pub struct ThumbnailProgressTracker {
 
 pub struct ThumbnailManager {
     pub queue: Mutex<VecDeque<String>>,
+    /// Every image of the folder being shown, worked through when `queue` is empty.
+    pub prefetch: Mutex<VecDeque<String>>,
     pub cvar: Condvar,
     pub processing_now: Mutex<HashSet<String>>,
     pub rotational_disk: AtomicBool,
@@ -300,6 +302,7 @@ impl ThumbnailManager {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             queue: Mutex::new(VecDeque::new()),
+            prefetch: Mutex::new(VecDeque::new()),
             cvar: Condvar::new(),
             processing_now: Mutex::new(HashSet::new()),
             rotational_disk: AtomicBool::new(false),

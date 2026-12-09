@@ -24,8 +24,8 @@ export function useThumbnails() {
 
           pendingQueueRef.current.clear();
         },
-        150,
-        { maxWait: 300 },
+        16,
+        { maxWait: 50 },
       ),
     [],
   );
