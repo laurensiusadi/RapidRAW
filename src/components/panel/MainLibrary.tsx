@@ -159,9 +159,10 @@ function ThumbnailProgressCount() {
   );
 }
 
+// ponytail: drops the fork's `-bN` suffix, so 1.7.3-b1 counts as 1.7.3 against upstream releases.
 const compareVersions = (v1: string, v2: string) => {
-  const parts1 = v1.split('.').map(Number);
-  const parts2 = v2.split('.').map(Number);
+  const parts1 = v1.split('-')[0].split('.').map(Number);
+  const parts2 = v2.split('-')[0].split('.').map(Number);
   const len = Math.max(parts1.length, parts2.length);
   for (let i = 0; i < len; i++) {
     const p1 = parts1[i] || 0;
