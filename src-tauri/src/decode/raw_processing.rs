@@ -1,5 +1,6 @@
 use crate::adjustments::capture_sharpening::Capture;
 use crate::decode::as_shot::AsShot;
+use crate::decode::camera_crop::{self, CameraCrop, Shot};
 use crate::decode::demosaic::{Mosaic, black_levels, mosaic_domain};
 use crate::decode::develop::{self, Camera, Finish};
 use crate::decode::hot_pixels::repair_hot_pixels;
@@ -23,6 +24,7 @@ use rayon::prelude::*;
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::path::Path;
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -463,16 +465,21 @@ fn mosaic_crop(raw_image: &RawImage, domain: Rect) -> Rect {
     )
 }
 
+/// The rectangle of the raw image that developing keeps, before orientation.
+fn developed_frame(raw_image: &RawImage) -> Option<Rect> {
+    Some(match raw_image.photometric {
+        RawPhotometricInterpretation::Cfa(_) => mosaic_crop(raw_image, mosaic_domain(raw_image)?),
+        _ => linear_crop(raw_image),
+    })
+}
+
 pub fn developed_dimensions(file_bytes: &[u8]) -> Option<(u32, u32)> {
     let source = RawSource::new_from_slice(file_bytes);
     let decoder = rawler::get_decoder(&source).ok()?;
     let raw_image = decoder
         .raw_image(&source, &RawDecodeParams::default(), true)
         .ok()?;
-    let crop = match raw_image.photometric {
-        RawPhotometricInterpretation::Cfa(_) => mosaic_crop(&raw_image, mosaic_domain(&raw_image)?),
-        _ => linear_crop(&raw_image),
-    };
+    let crop = developed_frame(&raw_image)?;
     let (width, height) = (crop.d.w as u32, crop.d.h as u32);
     Some(
         if develop::swaps_axes(metadata_orientation(decoder.as_ref(), &source).ok()?) {
@@ -532,7 +539,7 @@ fn cfa_white_balance(raw_image: &RawImage) -> Option<[f32; 3]> {
     }
 }
 
-pub fn read_as_shot(file_bytes: &[u8]) -> Option<AsShot> {
+pub fn read_as_shot(source_path: &str, file_bytes: &[u8]) -> Option<AsShot> {
     let source = RawSource::new_from_slice(file_bytes);
     let decoder = rawler::get_decoder(&source).ok()?;
     let mut raw_image = decoder
@@ -557,7 +564,50 @@ pub fn read_as_shot(file_bytes: &[u8]) -> Option<AsShot> {
             is_monochrome,
         ),
         source_peak: 1.0,
+        camera_crop: read_camera_crop(
+            source_path,
+            file_bytes,
+            decoder.as_ref(),
+            &source,
+            &raw_image,
+        ),
     })
+}
+
+/// The crop of the camera's own JPEG: the rectangle the RAW records, else the size of the
+/// JPEG the camera saved with it.
+fn read_camera_crop(
+    source_path: &str,
+    file_bytes: &[u8],
+    decoder: &dyn Decoder,
+    source: &RawSource,
+    raw_image: &RawImage,
+) -> Option<CameraCrop> {
+    let frame = developed_frame(raw_image)?;
+    let metadata = decoder
+        .raw_metadata(source, &RawDecodeParams::default())
+        .ok()?;
+    let orientation = metadata
+        .exif
+        .orientation
+        .and_then(Orientation::from_u16)
+        .unwrap_or(Orientation::Normal);
+    if let Some(sensor_crop) = camera_crop::sensor_crop(file_bytes) {
+        return camera_crop::place(sensor_crop, frame, orientation);
+    }
+    let shot = Shot::new(
+        &raw_image.make,
+        &raw_image.model,
+        metadata.exif.date_time_original.as_deref()?,
+        metadata.exif.sub_sec_time_original.as_deref(),
+    )?;
+    let (width, height) = (frame.d.w as u32, frame.d.h as u32);
+    let oriented_frame = if develop::swaps_axes(orientation) {
+        (height, width)
+    } else {
+        (width, height)
+    };
+    camera_crop::from_camera_jpeg(Path::new(source_path), &shot, oriented_frame)
 }
 
 fn camera_neutral(raw_image: &RawImage) -> [f32; 4] {

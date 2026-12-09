@@ -24,7 +24,7 @@ import {
 } from 'lucide-react';
 import { useTranslation, Trans } from 'react-i18next';
 import { invoke } from '@tauri-apps/api/core';
-import { Adjustments } from '../../../utils/adjustments';
+import { Adjustments, INITIAL_ADJUSTMENTS } from '../../../utils/adjustments';
 import { getDefaultAdjustments, getOpenImageDefaults } from '../../../utils/developDefaults';
 import clsx from 'clsx';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -265,8 +265,8 @@ export default function CropPanel() {
     const defaults = await getOpenImageDefaults();
     setAdjustments((prev: Adjustments) => ({
       ...prev,
-      aspectRatio: defaults.aspectRatio,
-      crop: defaults.crop,
+      aspectRatio: INITIAL_ADJUSTMENTS.aspectRatio,
+      crop: null,
       flipHorizontal: defaults.flipHorizontal ?? false,
       flipVertical: defaults.flipVertical ?? false,
       orientationSteps: defaults.orientationSteps ?? 0,

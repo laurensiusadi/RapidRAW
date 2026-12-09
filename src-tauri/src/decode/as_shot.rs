@@ -1,4 +1,5 @@
 use crate::decode::baseline_exposure::RawExposure;
+use crate::decode::camera_crop::CameraCrop;
 use crate::decode::formats::is_raw_file;
 use crate::decode::white_balance::WhiteBalance;
 
@@ -17,6 +18,8 @@ pub struct AsShot {
     pub white_balance: WhiteBalance,
     pub exposure: RawExposure,
     pub source_peak: f32,
+    #[serde(default)]
+    pub camera_crop: Option<CameraCrop>,
 }
 
 impl AsShot {
@@ -25,6 +28,7 @@ impl AsShot {
             white_balance: WhiteBalance::reference(),
             exposure: RawExposure::default(),
             source_peak: 1.0,
+            camera_crop: None,
         }
     }
 }
@@ -47,7 +51,7 @@ pub fn as_shot_from_bytes(path: &str, file_bytes: &[u8]) -> AsShot {
 
 fn read_from_bytes(source_path: &str, file_bytes: &[u8]) -> Option<AsShot> {
     if is_raw_file(source_path) {
-        return crate::decode::raw_processing::read_as_shot(file_bytes);
+        return crate::decode::raw_processing::read_as_shot(source_path, file_bytes);
     }
     if crate::decode::formats::is_video_file(source_path) {
         let source_peak = crate::video::ffmpeg::probe(Path::new(source_path))

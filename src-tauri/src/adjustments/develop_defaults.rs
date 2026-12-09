@@ -285,13 +285,33 @@ fn build(settings: &DevelopDefaultsSettings, presets: &[PresetItem]) -> DevelopD
     }
 }
 
+const CAMERA_CROP_KEYS: [&str; 2] = ["crop", "aspectRatio"];
+
+/// The crop the camera gave its own JPEG, read from the RAW file.
+fn camera_crop_adjustments(path: &Path) -> Option<[(&'static str, Value); 2]> {
+    if !is_raw_file(path) {
+        return None;
+    }
+    crate::decode::as_shot::as_shot(&path.to_string_lossy())
+        .camera_crop
+        .map(|crop| crop.adjustments())
+}
+
 fn lookup(path: &Path) -> (Option<Arc<Map<String, Value>>>, DefaultsSource) {
-    match current() {
+    let (overlay, source) = match current() {
         Some(defaults) if !defaults.is_empty() => {
             defaults.pick(is_raw_file(path), || camera_of(path))
         }
         _ => (None, DefaultsSource::Factory),
+    };
+    let Some(camera_crop) = camera_crop_adjustments(path) else {
+        return (overlay, source);
+    };
+    let mut overlay = overlay.map_or_else(Map::new, |overlay| (*overlay).clone());
+    for (key, value) in camera_crop {
+        overlay.insert(key.to_string(), value);
     }
+    (Some(Arc::new(overlay)), source)
 }
 
 pub fn overlay(path: &Path) -> Arc<Map<String, Value>> {
@@ -305,7 +325,9 @@ pub fn is_customized(path: &Path) -> bool {
 pub fn keeps_embedded_preview(path: &Path) -> bool {
     let lens_correction = auto_lens_correction_adjustments();
     overlay(path).keys().all(|key| {
-        key == TONE_MAPPER_KEY || lens_correction.iter().any(|(lens_key, _)| lens_key == key)
+        key == TONE_MAPPER_KEY
+            || CAMERA_CROP_KEYS.contains(&key.as_str())
+            || lens_correction.iter().any(|(lens_key, _)| lens_key == key)
     })
 }
 
