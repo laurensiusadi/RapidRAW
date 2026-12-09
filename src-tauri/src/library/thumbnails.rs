@@ -109,6 +109,8 @@ fn compute_thumbnail_cache_hash(
     hasher.update(&img_mod_time.to_le_bytes());
     hasher.update(adjustments_bytes);
     hasher.update(render_key.as_bytes());
+    #[cfg(target_os = "macos")]
+    hasher.update(b"imageio");
     if may_have_alpha(&source_path) {
         hasher.update(CHECKERBOARD_KEY);
     }
@@ -679,6 +681,36 @@ fn generate_thumbnail_data_with_metadata(
     Ok(apply_coarse_rotation(Cow::Owned(owned_image), fallback_orientation_steps).into_owned())
 }
 
+/// Small and medium JPEGs of an unedited JPEG, made by ImageIO.
+#[cfg(target_os = "macos")]
+fn fast_thumbnail(
+    path_str: &str,
+    metadata: Option<&ImageMetadata>,
+    settings: &AppSettings,
+    small: u32,
+    medium: u32,
+) -> Option<(Vec<u8>, Vec<u8>)> {
+    let (source_path, _) = parse_virtual_path(path_str);
+    let is_jpeg = source_path
+        .extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("jpg") || ext.eq_ignore_ascii_case("jpeg"));
+    let unedited = metadata.is_none_or(|meta| meta.adjustments.is_null());
+    (is_jpeg && unedited && resolve_render_options(settings, false).tonemapper_override != Some(1))
+        .then(|| crate::library::fast_thumbnail::generate(&source_path, small, medium))?
+}
+
+#[cfg(not(target_os = "macos"))]
+fn fast_thumbnail(
+    _: &str,
+    _: Option<&ImageMetadata>,
+    _: &AppSettings,
+    _: u32,
+    _: u32,
+) -> Option<(Vec<u8>, Vec<u8>)> {
+    None
+}
+
 pub(crate) fn render_unedited(
     image: DynamicImage,
     source_path: &str,
@@ -848,22 +880,35 @@ pub fn generate_single_thumbnail_and_cache(
     let target_width_medium = settings.medium_thumbnail_resolution.unwrap_or(1280);
 
     let current_settings = load_settings(app_handle.clone()).unwrap_or_default();
-    let thumb_result = generate_thumbnail_data_with_metadata(
-        path_str,
-        gpu_context,
-        preloaded_image,
-        app_handle,
-        metadata.as_ref(),
-        &current_settings,
-        before_decode,
-    );
-
-    if let Ok(thumb_image) = thumb_result
-        && let (Ok(small_data), Ok(medium_data)) = (
-            encode_thumbnail(&thumb_image, target_width_small),
-            encode_thumbnail(&thumb_image, target_width_medium),
+    let fast = preloaded_image
+        .is_none()
+        .then(|| {
+            fast_thumbnail(
+                path_str,
+                metadata.as_ref(),
+                &current_settings,
+                target_width_small,
+                target_width_medium,
+            )
+        })
+        .flatten();
+    let encoded = fast.or_else(|| {
+        let thumb_image = generate_thumbnail_data_with_metadata(
+            path_str,
+            gpu_context,
+            preloaded_image,
+            app_handle,
+            metadata.as_ref(),
+            &current_settings,
+            before_decode,
         )
-    {
+        .ok()?;
+        Some((
+            encode_thumbnail(&thumb_image, target_width_small).ok()?,
+            encode_thumbnail(&thumb_image, target_width_medium).ok()?,
+        ))
+    });
+    if let Some((small_data, medium_data)) = encoded {
         let _ = fs::write(&small_path, &small_data);
         let _ = fs::write(&medium_path, &medium_data);
         crate::app::storage::record_thumbnail_write((small_data.len() + medium_data.len()) as u64);
@@ -896,21 +941,30 @@ pub fn start_thumbnail_workers(app_handle: tauri::AppHandle) {
 
         std::thread::spawn(move || {
             loop {
-                let path_to_process: String = {
+                let (path_to_process, prefetched) = {
                     let mut queue = manager_clone.queue.lock().unwrap();
-                    while queue.is_empty() {
+                    let (path, prefetched) = loop {
+                        if let Some(path) = queue.pop_back() {
+                            break (path, false);
+                        }
+                        if worker < PREFETCH_WORKERS
+                            && let Some(path) = manager_clone.prefetch.lock().unwrap().pop_front()
+                        {
+                            break (path, true);
+                        }
                         queue = manager_clone.cvar.wait(queue).unwrap();
-                    }
-                    let path = queue.pop_back().unwrap();
+                    };
 
                     let mut processing = manager_clone.processing_now.lock().unwrap();
                     if processing.contains(&path) {
-                        let state = app_clone.state::<AppState>();
-                        increment_thumbnail_progress(&state, &app_clone);
+                        if !prefetched {
+                            let state = app_clone.state::<AppState>();
+                            increment_thumbnail_progress(&state, &app_clone);
+                        }
                         continue;
                     }
                     processing.insert(path.clone());
-                    path
+                    (path, prefetched)
                 };
                 if worker > 0 {
                     crate::video::wait_while_busy();
@@ -950,7 +1004,9 @@ pub fn start_thumbnail_workers(app_handle: tauri::AppHandle) {
                             is_edited,
                         );
                     }
-                    increment_thumbnail_progress(&state, &app_clone);
+                    if !prefetched {
+                        increment_thumbnail_progress(&state, &app_clone);
+                    }
                 }
                 manager_clone
                     .processing_now
@@ -963,6 +1019,17 @@ pub fn start_thumbnail_workers(app_handle: tauri::AppHandle) {
 }
 
 const MAX_QUEUED_THUMBNAILS: usize = 500;
+
+const PREFETCH_WORKERS: u32 = 2;
+
+/// Replaces the background list with a folder's images, made or read from the cache after every requested thumbnail.
+pub fn prefetch_thumbnails(app_handle: &AppHandle, mut paths: Vec<String>) {
+    paths.sort_unstable();
+    let manager = &app_handle.state::<AppState>().thumbnail_manager;
+    let _queue = manager.queue.lock().unwrap();
+    *manager.prefetch.lock().unwrap() = paths.into();
+    manager.cvar.notify_all();
+}
 
 #[tauri::command]
 pub fn update_thumbnail_queue(

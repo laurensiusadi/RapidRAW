@@ -578,6 +578,14 @@ fn collect_image_files<E: Send>(
         .collect();
 
     assign_group_ids(&mut result_list, &settings);
+    crate::library::thumbnails::prefetch_thumbnails(
+        app_handle,
+        result_list
+            .iter()
+            .filter(|file| !(file.is_cloud_placeholder || file.is_video || file.is_video_project))
+            .map(|file| file.path.clone())
+            .collect(),
+    );
     result_list
 }
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { useProcessStore } from '../store/useProcessStore';
 
-const REQUEST_BATCH_DELAY_MS = 50;
+const REQUEST_BATCH_DELAY_MS = 16;
 
 export function useThumbnailRequestQueue(onRequestThumbnails?: (paths: string[]) => void) {
   const queueRef = useRef<Set<string>>(new Set());

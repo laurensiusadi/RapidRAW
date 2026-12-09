@@ -135,7 +135,8 @@ objc2-foundation = { version = "0.3.2", features = [
     "NSNull",
 ] }
 objc2-core-foundation = { version = "0.3.2", features = ["CFCGTypes"] }
-objc2-core-graphics = { version = "0.3.2", features = ["CGColorSpace"] }
+objc2-core-graphics = { version = "0.3.2", features = ["CGColorSpace", "CGImage"] }
+objc2-image-io = "0.3.2"
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = [
     "std",
     "CALayer",
