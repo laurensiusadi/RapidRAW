@@ -390,10 +390,10 @@ export function useAppNavigation({ clearThumbnailQueue, refs }: AppNavigationPro
 
       try {
         const { rootPaths, expandedFolders: currentExpandedFolders } = useLibraryStore.getState();
-        let newExpandedFolders = new Set(currentExpandedFolders);
+        const newExpandedFolders = new Set(currentExpandedFolders);
 
         if (isNewRoot && path) {
-          newExpandedFolders = new Set([path]);
+          newExpandedFolders.add(path);
           if (appSettings) {
             handleSettingsChange({ ...appSettings, lastRootPath: path } as any);
           }

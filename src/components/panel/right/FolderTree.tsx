@@ -48,6 +48,7 @@ import { FolderPreviewMode, FolderTreeSort } from '../../../types/settings';
 import { clearFolderPreviews, useFolderPreview } from '../../../store/folderPreviews';
 import { FolderBanner, FolderPeek } from './FolderPreview';
 import { useLibraryActions } from '../../../hooks/useLibraryActions';
+import { useRememberedScroll } from '../../../hooks/useRememberedScroll';
 import { useShortcut } from '../../../hooks/useShortcuts';
 import { useContextMenu } from '../../../context/ContextMenuContext';
 import type { ShortcutAction } from '../../../utils/keyboardUtils';
@@ -943,6 +944,7 @@ function FolderTree({
 
   const trimmedQuery = searchQuery.trim();
   const isSearching = trimmedQuery.length > 1;
+  const { scrollRef, handleScroll } = useRememberedScroll('folderTreeScroll', folderTrees.length > 0, isSearching);
 
   const filteredTrees = useMemo(() => {
     let base = folderTrees;
@@ -1111,7 +1113,12 @@ function FolderTree({
         </div>
 
         <LayoutGroup id="folder-tree">
-          <div className="flex-1 overflow-y-auto" onContextMenu={handleEmptyAreaContextMenu}>
+          <div
+            ref={scrollRef}
+            className="flex-1 overflow-y-auto"
+            onScroll={handleScroll}
+            onContextMenu={handleEmptyAreaContextMenu}
+          >
             {hasVisiblePinnedTrees && (
               <>
                 <div>
@@ -1193,7 +1200,7 @@ function FolderTree({
                     }
                   />
                 </div>
-                <AnimatePresence>
+                <AnimatePresence initial={false}>
                   {isAlbumsOpen && (
                     <motion.div
                       initial={{ height: 0, opacity: 0 }}
@@ -1207,7 +1214,7 @@ function FolderTree({
                       }}
                     >
                       <div className="pt-1 pb-2">
-                        <AnimatePresence>
+                        <AnimatePresence initial={false}>
                           {filteredAlbumTree.map((item: any) => (
                             <motion.div
                               key={`albums-${item.id}`}
@@ -1261,7 +1268,7 @@ function FolderTree({
                     }
                   />
                 </div>
-                <AnimatePresence>
+                <AnimatePresence initial={false}>
                   {isProjectsOpen && (
                     <motion.div
                       initial={{ height: 0, opacity: 0 }}
@@ -1270,7 +1277,7 @@ function FolderTree({
                       className="overflow-hidden"
                     >
                       <div className="pt-1 pb-2">
-                        <AnimatePresence>
+                        <AnimatePresence initial={false}>
                           {visibleProjects.slice(0, PROJECTS_SHOWN).map((project) => (
                             <motion.div
                               key={`projects-${project.path}`}

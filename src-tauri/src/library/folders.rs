@@ -229,6 +229,7 @@ fn get_folder_tree_sync(
 #[tauri::command]
 pub async fn get_folder_children(
     path: String,
+    expanded_folders: Vec<String>,
     show_image_counts: bool,
 ) -> Result<Vec<FolderNode>, String> {
     match tauri::async_runtime::spawn_blocking(move || {
@@ -236,8 +237,8 @@ pub async fn get_folder_children(
         if !root_path.is_dir() {
             return Err(format!("Directory does not exist: {}", path));
         }
-        let empty_set = HashSet::new();
-        let (children, _, _) = scan_dir_lazy(root_path, &empty_set, show_image_counts, false)
+        let expanded_set: HashSet<&str> = expanded_folders.iter().map(|s| s.as_str()).collect();
+        let (children, _, _) = scan_dir_lazy(root_path, &expanded_set, show_image_counts, false)
             .map_err(|e| e.to_string())?;
 
         Ok(children)
@@ -395,4 +396,25 @@ pub fn get_or_create_internal_library_root(app_handle: AppHandle) -> Result<Stri
     let library_root = get_internal_library_root_path(&app_handle)?;
 
     Ok(library_root.to_string_lossy().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn opening_a_folder_loads_the_open_folders_inside_it() {
+        let root = tempfile::tempdir().unwrap();
+        let open = root.path().join("closed").join("open");
+        std::fs::create_dir_all(open.join("inner")).unwrap();
+
+        let children = tauri::async_runtime::block_on(get_folder_children(
+            root.path().join("closed").to_string_lossy().into_owned(),
+            vec![open.to_string_lossy().into_owned()],
+            false,
+        ))
+        .unwrap();
+
+        assert_eq!(children[0].children[0].name, "inner");
+    }
 }

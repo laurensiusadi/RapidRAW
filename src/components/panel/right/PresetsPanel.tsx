@@ -57,6 +57,7 @@ import { OPTION_SEPARATOR, type Option } from '../../../types/ui';
 import { Preset } from '../../../types/editor';
 import { useEditorStore } from '../../../store/useEditorStore';
 import { debouncedSave, useEditorActions, useHoverPreview } from '../../../hooks/useEditorActions';
+import { useRememberedScroll } from '../../../hooks/useRememberedScroll';
 import {
   MenuEntry,
   clearPresetSource,
@@ -118,6 +119,16 @@ interface PresetsPanelProps {
 }
 
 const FAVORITES_FOLDER_ID = 'favorites';
+
+const OPEN_FOLDERS_KEY = 'presetOpenFolders';
+
+const loadOpenFolders = () => {
+  try {
+    return new Set<string>(JSON.parse(localStorage.getItem(OPEN_FOLDERS_KEY) ?? ''));
+  } catch {
+    return new Set<string>([FAVORITES_FOLDER_ID]);
+  }
+};
 
 const itemVariants = {
   hidden: { opacity: 0, x: -15 },
@@ -486,7 +497,7 @@ function DroppableFolderItem({
           {folder.children?.length || 0}
         </Text>
       </div>
-      <AnimatePresence>
+      <AnimatePresence initial={false}>
         {isExpanded && hasChildren && (
           <motion.div
             animate={{ height: 'auto', opacity: 1 }}
@@ -504,18 +515,29 @@ function DroppableFolderItem({
 
 function RootDroppableArea({
   children,
+  isReady,
   onContextMenu,
 }: {
   children: React.ReactNode;
+  isReady: boolean;
   onContextMenu: (e: any) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: 'root' });
+  const { scrollRef, handleScroll } = useRememberedScroll('presetsScroll', isReady);
+  const setRefs = useCallback(
+    (node: HTMLDivElement | null) => {
+      setNodeRef(node);
+      scrollRef.current = node;
+    },
+    [setNodeRef, scrollRef],
+  );
 
   return (
     <div
       className={`grow overflow-y-auto p-3 pr-0.5 [scrollbar-gutter:stable] space-y-1 rounded-lg transition-colors ${isOver ? 'bg-surface-hover' : ''}`}
       onContextMenu={onContextMenu}
-      ref={setNodeRef}
+      onScroll={handleScroll}
+      ref={setRefs}
     >
       {children}
     </div>
@@ -554,7 +576,7 @@ export default function PresetsPanel({ onNavigateToCommunity }: PresetsPanelProp
   const [configureModalState, setConfigureModalState] = useState<ModalState>({ isOpen: false, preset: null });
   const [isAddFolderModalOpen, setIsAddFolderModalOpen] = useState(false);
   const [renameFolderState, setRenameFolderState] = useState<FolderState>({ isOpen: false, folder: null });
-  const [expandedFolders, setExpandedFolders] = useState(new Set<string>([FAVORITES_FOLDER_ID]));
+  const [expandedFolders, setExpandedFolders] = useState(loadOpenFolders);
   const [activeItem, setActiveItem] = useState<any>(null);
   const [deletingItemId, setDeletingItemId] = useState<string | null>(null);
 
@@ -565,6 +587,10 @@ export default function PresetsPanel({ onNavigateToCommunity }: PresetsPanelProp
   const activeView = useUIStore((s) => s.activeView);
 
   const hiddenPresetMasks = useRef<Array<MaskContainer> | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem(OPEN_FOLDERS_KEY, JSON.stringify([...expandedFolders]));
+  }, [expandedFolders]);
 
   useEffect(() => {
     if (presetSource) setConfigureModalState({ isOpen: true, preset: null });
@@ -1130,7 +1156,7 @@ export default function PresetsPanel({ onNavigateToCommunity }: PresetsPanelProp
           </button>
         </PanelHeader>
 
-        <RootDroppableArea onContextMenu={handleBackgroundContextMenu}>
+        <RootDroppableArea isReady={presets.length > 0} onContextMenu={handleBackgroundContextMenu}>
           {isLoading && presets.length === 0 ? (
             <Text
               as="div"

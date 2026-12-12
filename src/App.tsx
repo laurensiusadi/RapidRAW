@@ -812,6 +812,7 @@ function App() {
         const showCounts = appSettings?.enableFolderImageCounts ?? false;
         const newChildren: any[] = await invoke(Invokes.GetFolderChildren, {
           path,
+          expandedFolders: Array.from(expandedFolders),
           showImageCounts: showCounts,
         });
         setLibrary((state) => ({
