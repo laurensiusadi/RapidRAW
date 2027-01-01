@@ -10,9 +10,9 @@ use uuid::Uuid;
 
 use crate::app::settings::load_settings;
 use crate::decode::formats::is_raw_file;
-use crate::library::albums::{AlbumItem, get_albums, save_albums};
+use crate::library::albums::{AlbumItem, AlbumKind, edit_albums};
 use crate::library::preset_converter::{convert_xmp_to_preset, lrtemplate_to_xmp};
-use crate::metadata::sidecar::{ImageMetadata, is_image_edited};
+use crate::metadata::sidecar::{is_image_edited, update_sidecar};
 use crate::render::options::resolve_tonemapper_override;
 
 #[derive(Serialize, Default)]
@@ -343,13 +343,11 @@ fn import_catalog(catalog_path: &str, app_handle: &AppHandle) -> Result<LrImport
         let mut adj = develop_to_adjustments(&lines, &s, as_shot)?;
         apply_geometry(&mut adj, &s, row);
 
-        let metadata = ImageMetadata {
-            rating: row.rating,
-            adjustments: Value::Object(adj),
-            ..Default::default()
-        };
-        let json = serde_json::to_string_pretty(&metadata).map_err(|e| e.to_string())?;
-        std::fs::write(&sidecar, json).map_err(|e| format!("{}: {e}", sidecar.display()))?;
+        update_sidecar(&sidecar, Path::new(&row.path), |metadata| {
+            metadata.meta.rating = row.rating;
+            metadata.adjustments = Value::Object(adj);
+        })
+        .map_err(|e| format!("{}: {e}", sidecar.display()))?;
         summary.imported += 1;
     }
 
@@ -381,32 +379,39 @@ fn import_catalog(catalog_path: &str, app_handle: &AppHandle) -> Result<LrImport
     }
 
     if !collections.is_empty() {
-        let mut tree = get_albums(app_handle.clone())?;
-        for (name, paths) in collections {
-            let existing = tree.iter_mut().find_map(|item| match item {
-                AlbumItem::Album {
-                    name: n, images, ..
-                } if *n == name => Some(images),
-                _ => None,
-            });
-            match existing {
-                Some(images) => {
-                    for p in paths {
-                        if !images.contains(&p) {
-                            images.push(p);
+        edit_albums(app_handle, |tree| {
+            for (name, paths) in collections {
+                let existing = tree.iter_mut().find_map(|item| match item {
+                    AlbumItem::Album {
+                        name: n,
+                        images,
+                        kind: AlbumKind::Manual,
+                        ..
+                    } if *n == name => Some(images),
+                    _ => None,
+                });
+                match existing {
+                    Some(images) => {
+                        for p in paths {
+                            if !images.contains(&p) {
+                                images.push(p);
+                            }
                         }
                     }
+                    None => tree.push(AlbumItem::Album {
+                        id: Uuid::new_v4().to_string(),
+                        name,
+                        icon: None,
+                        images: paths,
+                        kind: AlbumKind::Manual,
+                        count: 0,
+                        rule: None,
+                    }),
                 }
-                None => tree.push(AlbumItem::Album {
-                    id: Uuid::new_v4().to_string(),
-                    name,
-                    icon: None,
-                    images: paths,
-                }),
+                summary.albums += 1;
             }
-            summary.albums += 1;
-        }
-        save_albums(tree, app_handle.clone())?;
+            Ok(())
+        })?;
     }
 
     Ok(summary)

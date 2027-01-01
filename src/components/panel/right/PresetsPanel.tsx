@@ -46,16 +46,23 @@ import Text from '../../ui/Text';
 import PanelHeader from '../../ui/PanelHeader';
 import Slider from '../../ui/Slider';
 import { TextColors, TextVariants, TextWeights } from '../../../types/typography';
-import { Adjustments, INITIAL_ADJUSTMENTS, ADJUSTMENT_GROUPS, MaskContainer } from '../../../utils/adjustments';
+import {
+  Adjustments,
+  ADJUSTMENT_GROUPS,
+  CROP_GEOMETRY_KEYS,
+  INITIAL_ADJUSTMENTS,
+  MaskContainer,
+} from '../../../utils/adjustments';
 import { cameraDisplayName, getDefaultAdjustments, isSameCamera } from '../../../utils/developDefaults';
 import { useSettingsStore } from '../../../store/useSettingsStore';
 import { useUIStore } from '../../../store/useUIStore';
 import type { CameraDefaults, DevelopDefaultsSettings } from '../../../types/settings';
 import { hasAiSubMasks, mergeAiMaskResults, stripAiMaskResults } from '../../../utils/maskUtils';
+import { mixWhiteBalance } from '../../../utils/whiteBalance';
 import { Invokes } from '../../../types/invokes';
 import { OPTION_SEPARATOR, type Option } from '../../../types/ui';
 import { Preset } from '../../../types/editor';
-import { useEditorStore } from '../../../store/useEditorStore';
+import { takeHistoryRecord, useEditorStore } from '../../../store/useEditorStore';
 import { debouncedSave, useEditorActions, useHoverPreview } from '../../../hooks/useEditorActions';
 import { useRememberedScroll } from '../../../hooks/useRememberedScroll';
 import {
@@ -188,6 +195,8 @@ const mixAdjustments = (presetObj: any, intensity: number, initialObj: any = INI
 
     if (fraction === 0) {
       result[key] = initialVal;
+    } else if ((CROP_GEOMETRY_KEYS as readonly string[]).includes(key)) {
+      result[key] = presetVal;
     } else if (typeof presetVal === 'number') {
       result[key] = typeof initialVal === 'number' ? initialVal + (presetVal - initialVal) * fraction : presetVal;
     } else if (Array.isArray(presetVal)) {
@@ -664,12 +673,17 @@ export default function PresetsPanel({ onNavigateToCommunity }: PresetsPanelProp
   }, [selectedImage?.path, selectedImage?.isReady]);
 
   const resolvePresetAiMasks = useCallback(
-    (presetMasks: Array<MaskContainer>) => {
-      const path = useEditorStore.getState().selectedImage?.path;
+    (presetName: string) => {
+      const { selectedImage, adjustments: applied } = useEditorStore.getState();
+      const path = selectedImage?.path;
       if (!path) return;
 
       debouncedSave.flush();
-      invoke(Invokes.ApplyAdjustmentsToPaths, { paths: [path], adjustments: { masks: presetMasks } })
+      invoke(Invokes.ApplyAdjustmentsToPaths, {
+        paths: [path],
+        adjustments: applied,
+        ...(takeHistoryRecord(applied) ?? { historyKind: 'preset', historyLabel: presetName }),
+      })
         .then(() => invoke<any>(Invokes.LoadMetadata, { path }))
         .then((meta) => {
           if (!meta?.adjustments?.masks || useEditorStore.getState().selectedImage?.path !== path) return;
@@ -709,22 +723,34 @@ export default function PresetsPanel({ onNavigateToCommunity }: PresetsPanelProp
     setIsActivePresetExpanded(true);
     setPresetIntensity(100);
 
-    const presetMasks = preset.adjustments.masks || [];
-    if (hasAiSubMasks(presetMasks)) {
-      resolvePresetAiMasks(presetMasks);
-    }
-
     setAdjustments(
       (prevAdjustments: Adjustments) => applyPresetAdjustments(prevAdjustments, preset),
       `${t('editor.presets.types.preset')}: ${preset.name}`,
+      { historyKind: 'preset', historyLabel: preset.name },
     );
+
+    if (hasAiSubMasks(preset.adjustments.masks || [])) {
+      resolvePresetAiMasks(preset.name);
+    }
   };
 
   const handleIntensityChange = useCallback(
     (preset: Preset, intensity: number) => {
       setPresetIntensity(intensity);
       const { masks: presetMasks, ...presetAdjustments } = preset.adjustments;
-      const mixed = mixAdjustments(presetAdjustments, intensity, getDefaultAdjustments());
+      const defaults = getDefaultAdjustments();
+      const mixed = mixAdjustments(presetAdjustments, intensity, defaults);
+      const startWhiteBalance = defaults.whiteBalance ?? useEditorStore.getState().selectedImage?.asShotWhiteBalance;
+      if (intensity > 0 && presetAdjustments.whiteBalance && startWhiteBalance) {
+        mixed.whiteBalance = mixWhiteBalance(startWhiteBalance, presetAdjustments.whiteBalance, intensity / 100);
+      }
+      if (presetAdjustments.lutPath) {
+        mixed.lutIntensity =
+          intensity === 0
+            ? defaults.lutIntensity
+            : Math.min(100, ((presetAdjustments.lutIntensity ?? 100) * intensity) / 100);
+      }
+      let resolveMasks = false;
 
       if (presetMasks !== undefined) {
         const currentMasks = useEditorStore.getState().adjustments.masks;
@@ -734,9 +760,7 @@ export default function PresetsPanel({ onNavigateToCommunity }: PresetsPanelProp
         } else if (hiddenPresetMasks.current || !currentMasks?.length) {
           const restoredMasks = hiddenPresetMasks.current || stripAiMaskResults(presetMasks);
           hiddenPresetMasks.current = null;
-          if (hasAiSubMasks(restoredMasks, true)) {
-            resolvePresetAiMasks(presetMasks);
-          }
+          resolveMasks = hasAiSubMasks(restoredMasks, true);
           mixed.masks = restoredMasks;
         }
       }
@@ -745,6 +769,7 @@ export default function PresetsPanel({ onNavigateToCommunity }: PresetsPanelProp
         ...prev,
         ...mixed,
       }));
+      if (resolveMasks) resolvePresetAiMasks(preset.name);
     },
     [setAdjustments, resolvePresetAiMasks],
   );

@@ -1,6 +1,7 @@
-import type { CopyPasteSettings } from '../utils/adjustments';
+import type { CopyPasteSettings, InpaintMode } from '../utils/adjustments';
 import type { WhiteBalanceMode } from '../utils/whiteBalance';
 import type { ExportPreset } from './export';
+import type { KeywordSet } from './organize';
 import type { FilterCriteria, SortCriteria, SortDirection } from './library';
 import type { CollapsibleSectionsState, Panel, PanelRegion, UiVisibility } from './ui';
 import type { CustomVideoExportPreset, MediaPoolView, SavedVideoExport } from './video';
@@ -27,6 +28,7 @@ export enum Theme {
   MutedGreen = 'muted-green',
   Sepia = 'sepia',
   Snow = 'snow',
+  System = 'system',
 }
 
 export enum ThumbnailAspectRatio {
@@ -92,6 +94,7 @@ export type DefaultsSource = 'factory' | 'allCameras' | 'camera';
 
 export interface DevelopDefaultsSettings {
   presetId?: string | null;
+  cameraMatch?: boolean;
   autoLensCorrection?: boolean;
   applyToNonRaw?: boolean;
   cameras?: CameraDefaults[];
@@ -106,6 +109,7 @@ export interface AppSettings {
   videoCacheLimitGb?: number;
   aiConnectorAddress?: string;
   aiGpuAcceleration?: boolean;
+  aiInpaintMode?: InpaintMode;
   aiProvider?: string;
   decorations?: any;
   editorPreviewResolution?: number;
@@ -120,9 +124,9 @@ export interface AppSettings {
   exportWorkerThreads?: number;
   exportMemoryLimit?: number;
   enableAiTagging?: boolean;
-  aiTagCount?: number;
   customAiTags?: string[];
   filterCriteria?: FilterCriteria;
+  libraryFilter?: Array<string>;
   lastFolderState?: any;
   pinnedFolders?: any;
   lastRootPath: string | null;
@@ -180,6 +184,7 @@ export interface AppSettings {
   checkForUpdates?: boolean;
   openTreeSections?: string[];
   folderIcons?: Record<string, string>;
+  targetAlbumId?: string | null;
   exifOverlay?: ExifOverlay;
   language?: string;
   fontFamily?: string;
@@ -187,6 +192,7 @@ export interface AppSettings {
   folderPreviewMode?: FolderPreviewMode;
   taggingShortcuts?: string[];
   libraryDisplayMode?: LibraryDisplayMode;
+  cullingSlots?: number;
   grouping?: GroupingMode;
   requireMatchingExif?: boolean;
   groupEditedFiles?: boolean;
@@ -200,6 +206,8 @@ export interface AppSettings {
   videoExportPresets?: Array<CustomVideoExportPreset>;
   videoMediaPool?: Partial<MediaPoolView>;
   immich?: ImmichSettings;
+  keywordSets?: KeywordSet[];
+  activeKeywordSet?: number;
 }
 
 export enum LibraryViewMode {

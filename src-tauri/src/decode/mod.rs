@@ -3,6 +3,7 @@ pub mod as_shot;
 pub mod avif;
 pub mod baseline_exposure;
 pub mod camera_crop;
+pub mod camera_match;
 pub mod demosaic;
 pub mod develop;
 pub mod formats;

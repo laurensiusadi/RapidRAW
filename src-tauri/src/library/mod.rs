@@ -5,6 +5,7 @@ mod fast_thumbnail;
 pub mod file_ops;
 pub mod folder_previews;
 pub mod folders;
+pub mod history;
 pub mod import;
 pub mod listing;
 pub mod lr_catalog_import;

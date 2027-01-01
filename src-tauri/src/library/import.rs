@@ -16,19 +16,27 @@ use walkdir::WalkDir;
 // ponytail: 3s polling, swap for OS mount notifications (DiskArbitration/udev/WM_DEVICECHANGE) if latency matters
 #[cfg(not(target_os = "android"))]
 pub fn start_removable_volume_watcher(app_handle: AppHandle) {
-    let mount_points = || -> Vec<(PathBuf, bool)> {
-        Disks::new_with_refreshed_list()
-            .list()
-            .iter()
-            .map(|d| (d.mount_point().to_path_buf(), d.is_removable()))
-            .collect()
+    let mount_points = || -> Option<Vec<(PathBuf, bool)>> {
+        Some(
+            Disks::new_with_refreshed_list()
+                .ok()?
+                .iter()
+                .map(|d| (d.mount_point().to_path_buf(), d.is_removable()))
+                .collect(),
+        )
     };
 
     thread::spawn(move || {
-        let mut known: HashSet<PathBuf> = mount_points().into_iter().map(|(p, _)| p).collect();
+        let mut known: HashSet<PathBuf> = mount_points()
+            .unwrap_or_default()
+            .into_iter()
+            .map(|(p, _)| p)
+            .collect();
         loop {
             thread::sleep(std::time::Duration::from_secs(3));
-            let current = mount_points();
+            let Some(current) = mount_points() else {
+                continue;
+            };
             for (path, removable) in &current {
                 if !known.contains(path) && (*removable || path.join("DCIM").is_dir()) {
                     let _ = app_handle.emit("removable-volume-mounted", path.to_string_lossy());
@@ -41,9 +49,8 @@ pub fn start_removable_volume_watcher(app_handle: AppHandle) {
 
 /// The removable disk (or one with a DCIM folder) that holds `path`, never the system disk.
 pub fn removable_volume_of(path: &Path) -> Option<PathBuf> {
-    let disks = Disks::new_with_refreshed_list();
+    let disks = Disks::new_with_refreshed_list().ok()?;
     let disk = disks
-        .list()
         .iter()
         .filter(|d| path.starts_with(d.mount_point()))
         .max_by_key(|d| d.mount_point().components().count())?;
@@ -146,7 +153,7 @@ fn list_supported_images(root: &Path, max_depth: usize) -> Vec<(PathBuf, fs::Met
         .filter_entry(|e| e.depth() == 0 || !e.file_name().to_string_lossy().starts_with('.'))
         .filter_map(Result::ok)
         .filter(|e| e.file_type().is_file() && is_supported_image_file(e.path()))
-        .filter_map(|e| Some((e.path().to_path_buf(), e.metadata().ok()?)))
+        .filter_map(|e| Some((e.path().to_path_buf(), fs::metadata(e.path()).ok()?)))
         .collect()
 }
 
